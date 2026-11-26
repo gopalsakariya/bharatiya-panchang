@@ -1,0 +1,136 @@
+/* ==========================================================================
+   DESIGN TOKENS — Bharatiya Panchang Pro
+   ========================================================================== */
+
+:root {
+  /* Typography */
+  --font-sans: 'Plus Jakarta Sans', 'Noto Sans Devanagari', system-ui, -apple-system, sans-serif;
+  --font-display: 'Tiro Devanagari Hindi', 'Noto Sans Devanagari', Georgia, serif;
+
+  /* Spacing & Radii */
+  --sidebar-width: 264px;
+  --topbar-height: 64px;
+  --bottom-nav-height: 68px;
+  --radius-xs: 8px;
+  --radius-sm: 12px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 9999px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --duration-fast: 160ms;
+  --duration-normal: 260ms;
+}
+
+/* --- THEME 1: OBSIDIAN DARK (Default) --- */
+:root,
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg-canvas: #0b0d12;
+  --bg-surface: #131720;
+  --bg-elevated: #1a202c;
+  --bg-glass: rgba(11, 13, 18, 0.82);
+  --bg-hover: rgba(255, 255, 255, 0.06);
+
+  --border-subtle: rgba(255, 255, 255, 0.08);
+  --border-strong: rgba(255, 255, 255, 0.16);
+
+  --text-primary: #f5f7fb;
+  --text-secondary: #9aa4b8;
+  --text-muted: #6c768a;
+
+  --accent: #ff8f26;
+  --accent-strong: #ff6d00;
+  --accent-soft: rgba(255, 143, 38, 0.15);
+  --accent-on: #120b05;
+
+  --secondary: #38bdf8;
+  --secondary-soft: rgba(56, 189, 248, 0.14);
+
+  --festival: #c084fc;
+  --festival-soft: rgba(192, 132, 252, 0.16);
+
+  --success: #34d399;
+  --warning: #fbbf24;
+  --danger: #f87171;
+
+  --hero-gradient: linear-gradient(135deg, #1b1726 0%, #241913 55%, #121722 100%);
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.25);
+  --shadow-md: 0 10px 30px rgba(0, 0, 0, 0.38);
+  --shadow-lg: 0 20px 55px rgba(0, 0, 0, 0.55);
+}
+
+/* --- THEME 2: BHAGWA SAFFRON (Warm Heritage) --- */
+[data-theme="bhagwa"] {
+  color-scheme: light;
+  --bg-canvas: #fff7ea;
+  --bg-surface: #ffffff;
+  --bg-elevated: #fff1dc;
+  --bg-glass: rgba(255, 247, 234, 0.86);
+  --bg-hover: rgba(216, 67, 21, 0.07);
+
+  --border-subtle: #f3d7b3;
+  --border-strong: #e7b881;
+
+  --text-primary: #2e190f;
+  --text-secondary: #6d4735;
+  --text-muted: #936b57;
+
+  --accent: #d84315;
+  --accent-strong: #bf360c;
+  --accent-soft: rgba(216, 67, 21, 0.12);
+  --accent-on: #ffffff;
+
+  --secondary: #b45309;
+  --secondary-soft: rgba(180, 83, 9, 0.12);
+
+  --festival: #9c27b0;
+  --festival-soft: rgba(156, 39, 176, 0.11);
+
+  --success: #15803d;
+  --warning: #b45309;
+  --danger: #b91c1c;
+
+  --hero-gradient: linear-gradient(135deg, #ff7043 0%, #d84315 58%, #9a2a0b 100%);
+  --shadow-sm: 0 2px 8px rgba(124, 45, 18, 0.08);
+  --shadow-md: 0 10px 28px rgba(124, 45, 18, 0.12);
+  --shadow-lg: 0 22px 50px rgba(124, 45, 18, 0.22);
+}
+
+/* --- THEME 3: PAPER LIGHT (Clean Minimal) --- */
+[data-theme="light"] {
+  color-scheme: light;
+  --bg-canvas: #f5f7fa;
+  --bg-surface: #ffffff;
+  --bg-elevated: #eef2f7;
+  --bg-glass: rgba(245, 247, 250, 0.86);
+  --bg-hover: rgba(15, 23, 42, 0.05);
+
+  --border-subtle: #e2e8f0;
+  --border-strong: #cbd5e1;
+
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  --accent: #ea580c;
+  --accent-strong: #c2410c;
+  --accent-soft: rgba(234, 88, 12, 0.11);
+  --accent-on: #ffffff;
+
+  --secondary: #0284c7;
+  --secondary-soft: rgba(2, 132, 199, 0.11);
+
+  --festival: #7c3aed;
+  --festival-soft: rgba(124, 58, 237, 0.11);
+
+  --success: #059669;
+  --warning: #d97706;
+  --danger: #dc2626;
+
+  --hero-gradient: linear-gradient(135deg, #0f172a 0%, #1e293b 60%, #334155 100%);
+  --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.06);
+  --shadow-md: 0 10px 26px rgba(15, 23, 42, 0.08);
+  --shadow-lg: 0 22px 48px rgba(15, 23, 42, 0.16);
+}

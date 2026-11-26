@@ -1,0 +1,38 @@
+{
+  "name": "भारतीय पंचांग | Bharatiya Panchang",
+  "short_name": "पंचांग",
+  "description": "Offline-ready Vikram Samvat & Hindu Tithi Panchang with festivals, converter, and calendar sync.",
+  "start_url": "./index.html#/calendar",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b0d12",
+  "theme_color": "#e65100",
+  "lang": "hi-IN",
+  "categories": ["utilities", "lifestyle", "productivity"],
+  "icons": [
+    {
+      "src": "./assets/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "आज का पंचांग",
+      "short_name": "आज",
+      "url": "./index.html#/today"
+    },
+    {
+      "name": "मासिक कैलेंडर",
+      "short_name": "कैलेंडर",
+      "url": "./index.html#/calendar"
+    },
+    {
+      "name": "पर्व एवं व्रत",
+      "short_name": "पर्व",
+      "url": "./index.html#/festivals"
+    }
+  ]
+}

@@ -1,0 +1,41 @@
+name: Daily Panchang Sheet Backup
+
+on:
+  schedule:
+    - cron: '0 0 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  backup-sheet:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Fetch latest Google Sheet JSON
+        run: |
+          mkdir -p data
+          curl -fsSL "https://opensheet.elk.sh/1zL-idUMlssQN5jOIlHsAIU4HvBYqWjmBT_gPi3POBMk/Sheet1" -o data/backup_tmp.json
+          if [ -s data/backup_tmp.json ] && grep -q "MonthName" data/backup_tmp.json; then
+            mv data/backup_tmp.json data/backup.json
+            echo "Backup updated successfully."
+          else
+            rm -f data/backup_tmp.json
+            echo "Invalid payload received; keeping previous backup."
+            exit 1
+          fi
+
+      - name: Commit updated backup if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet data/backup.json; then
+            git add data/backup.json
+            git commit -m "chore: auto-sync panchang sheet backup"
+            git push
+          else
+            echo "No changes in sheet data."
+          fi

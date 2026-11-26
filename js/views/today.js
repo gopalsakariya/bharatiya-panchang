@@ -1,0 +1,576 @@
+import { store } from '../store.js';
+import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
+import { getDayAstronomy, formatTimeIST, formatRange } from '../astronomy.js';
+import { shareOrDownloadPanchangCard } from '../shareCard.js';
+import { speakDayPanchang, isSpeaking } from '../voice.js';
+import {
+  escapeHtml,
+  formatDigits,
+  formatGregorianFullHi,
+  formatGregorianShort,
+  daysBetweenISO,
+  parseLocalISO,
+  buildGoogleCalUrl,
+  downloadICS,
+  shareDayDetails,
+  showToast,
+  refreshIcons
+} from '../utils.js';
+
+let choghadiyaTab = 'day'; // 'day' | 'night'
+
+function getCountdownBadge(baseISO, targetISO, useDev) {
+  const diff = daysBetweenISO(baseISO, targetISO);
+  if (diff === null) return '';
+  if (diff === 0) return '<span class="badge badge-accent">इसी दिन</span>';
+  if (diff === 1) return '<span class="badge badge-festival">अगले दिन</span>';
+  if (diff > 1) return `<span class="badge">${formatDigits(diff, useDev)} दिन बाद</span>`;
+  return '';
+}
+
+function getRelativeToTodayLabel(isoDate, useDev) {
+  const diff = daysBetweenISO(store.todayISO, isoDate);
+  if (diff === null) return '';
+  if (diff === 0) return 'आज का पंचांग';
+  if (diff === 1) return 'कल का पंचांग';
+  if (diff === -1) return 'बीता कल';
+  if (diff > 1) return `आज से ${formatDigits(diff, useDev)} दिन बाद`;
+  return `आज से ${formatDigits(Math.abs(diff), useDev)} दिन पहले`;
+}
+
+function getQualityBadge(quality) {
+  if (quality === 'best') return '<span class="badge badge-good">सर्वोत्तम</span>';
+  if (quality === 'good') return '<span class="badge badge-good">शुभ</span>';
+  if (quality === 'neutral') return '<span class="badge">सामान्य</span>';
+  return '<span class="badge badge-bad">अशुभ</span>';
+}
+
+/**
+ * Reusable Panchang Hero Banner — shared by both Today page and Month Calendar page
+ */
+export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}) {
+  const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
+  const familyMatches = personal.getFamilyEventsForRow(row);
+  const isExactToday = row.isoDate === store.todayISO;
+  const pillIcon = isExactToday ? 'sun' : 'calendar-days';
+  const pillText = isExactToday
+    ? 'आज का पंचांग'
+    : mode === 'calendar'
+    ? 'उपलब्ध प्रथम तिथि'
+    : getRelativeToTodayLabel(row.isoDate, useDev);
+
+  const festPill = row.hasFestival
+    ? `<span class="hero-pill"><i data-lucide="sparkles"></i> ${escapeHtml(row.noteItems[0])}${row.noteItems.length > 1 ? ` +${formatDigits(row.noteItems.length - 1, useDev)}` : ''}</span>`
+    : '';
+
+  const familyPill = familyMatches.length
+    ? `<span class="hero-pill"><i data-lucide="heart"></i> ${escapeHtml(familyMatches[0].title)}</span>`
+    : '';
+
+  const middleBtn =
+    mode === 'calendar'
+      ? `<button type="button" class="btn" data-hero-action="open-full">
+           <i data-lucide="maximize-2"></i> आज का पूर्ण पृष्ठ
+         </button>`
+      : `<button type="button" class="btn" data-hero-action="open-calendar">
+           <i data-lucide="calendar-days"></i> माह का कैलेंडर
+         </button>`;
+
+  const speaking = isSpeaking();
+
+  return `
+    <section class="hero-card">
+      <div class="hero-top">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <span class="hero-pill"><i data-lucide="${pillIcon}"></i> ${escapeHtml(pillText)}</span>
+          <span class="hero-pill"><i data-lucide="map-pin"></i> ${escapeHtml(store.location.name)}</span>
+        </div>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          ${festPill}
+          ${familyPill}
+        </div>
+      </div>
+
+      <h2 class="hero-tithi">${escapeHtml(row.monthHi)} • तिथि ${escapeHtml(formatDigits(row.tithi, useDev))}</h2>
+      <p class="hero-date">${escapeHtml(formatGregorianFullHi(row.isoDate, row.weekday, useDev))}</p>
+
+      <div class="hero-meta-grid">
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">विक्रम संवत</div>
+          <div class="hero-meta-value">${escapeHtml(formatDigits(row.vikramYear, useDev))}</div>
+        </div>
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">कलियुग वर्ष</div>
+          <div class="hero-meta-value">${escapeHtml(formatDigits(row.kaliYuga, useDev))}</div>
+        </div>
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">ऋतु • चंद्रमा</div>
+          <div class="hero-meta-value">${escapeHtml(row.ritu || '—')} • ${astro.moon.emoji} ${escapeHtml(formatDigits(astro.moon.illumination, useDev))}%</div>
+        </div>
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">सूर्योदय / सूर्यास्त</div>
+          <div class="hero-meta-value">${escapeHtml(formatTimeIST(astro.sunrise, useDev))} / ${escapeHtml(formatTimeIST(astro.sunset, useDev))}</div>
+        </div>
+      </div>
+
+      <div class="hero-actions no-print">
+        <button type="button" class="btn" data-hero-action="details">
+          <i data-lucide="info"></i> पूर्ण विवरण
+        </button>
+        ${middleBtn}
+        <button type="button" class="btn ${speaking ? 'is-speaking' : ''}" data-hero-action="listen">
+          <i data-lucide="${speaking ? 'square' : 'volume-2'}"></i> ${speaking ? 'रोकें' : 'सुनें'}
+        </button>
+        <button type="button" class="btn" data-hero-action="card">
+          <i data-lucide="image"></i> WhatsApp कार्ड
+        </button>
+        <button type="button" class="btn" data-hero-action="share">
+          <i data-lucide="share-2"></i> शेयर
+        </button>
+      </div>
+    </section>
+  `;
+}
+
+export function bindHeroBannerEvents(container, row, { openDayModal, navigate }) {
+  const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
+  const familyMatches = personal.getFamilyEventsForRow(row);
+
+  container.querySelector('[data-hero-action="details"]')?.addEventListener('click', () => {
+    openDayModal(row);
+  });
+
+  container.querySelector('[data-hero-action="open-calendar"]')?.addEventListener('click', () => {
+    store.setSelectedMonth(row.monthIndex);
+    navigate('calendar');
+  });
+
+  container.querySelector('[data-hero-action="open-full"]')?.addEventListener('click', () => {
+    navigate('today');
+  });
+
+  const listenBtn = container.querySelector('[data-hero-action="listen"]');
+  listenBtn?.addEventListener('click', () => {
+    const started = speakDayPanchang(row, {
+      astro,
+      location: store.location,
+      lang: store.lang,
+      familyEvents: familyMatches,
+      onEnd: () => {
+        listenBtn.classList.remove('is-speaking');
+        listenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+        refreshIcons(listenBtn);
+      }
+    });
+    if (started) {
+      listenBtn.classList.add('is-speaking');
+      listenBtn.innerHTML = '<i data-lucide="square"></i> रोकें';
+      refreshIcons(listenBtn);
+    } else {
+      listenBtn.classList.remove('is-speaking');
+      listenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+      refreshIcons(listenBtn);
+    }
+  });
+
+  container.querySelector('[data-hero-action="card"]')?.addEventListener('click', () => {
+    shareOrDownloadPanchangCard(row, {
+      theme: store.theme,
+      location: store.location,
+      useDev: store.useDevanagariDigits,
+      familyEvents: familyMatches
+    });
+  });
+
+  container.querySelector('[data-hero-action="share"]')?.addEventListener('click', () => {
+    shareDayDetails(row);
+  });
+}
+
+function buildChoghadiyaSlotsHtml(slots, activeSlot, useDev) {
+  return slots
+    .map((slot) => {
+      const isNow = activeSlot && activeSlot.start.getTime() === slot.start.getTime();
+      return `
+        <div class="choghadiya-slot quality-${slot.quality} ${isNow ? 'is-now' : ''}">
+          <div class="choghadiya-name">
+            <span>${escapeHtml(slot.hi)} ${isNow ? '• अभी' : ''}</span>
+            ${getQualityBadge(slot.quality)}
+          </div>
+          <div class="choghadiya-time">${escapeHtml(formatRange(slot.start, slot.end, useDev))}</div>
+          <div style="font-size:0.74rem; color:var(--text-muted);">${escapeHtml(slot.desc)}</div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+export function renderToday(container, { openDayModal, navigate, targetDate = '' }) {
+  const d = store.useDevanagariDigits;
+  const requestedRow = targetDate ? store.byDate.get(targetDate) : null;
+  const activeRow = requestedRow || store.getTodayRow();
+  const isCustomDay = Boolean(requestedRow && requestedRow.isoDate !== store.todayISO);
+
+  if (!activeRow) {
+    container.innerHTML = `
+      <div class="empty-state">
+        <i data-lucide="calendar-x"></i>
+        <p>पंचांग डेटा उपलब्ध नहीं है।</p>
+      </div>
+    `;
+    return;
+  }
+
+  const astro = getDayAstronomy(activeRow.isoDate, store.location.lat, store.location.lng);
+  const activeMonth = store.getMonth(activeRow.monthIndex);
+  const upcoming = store.festivals
+    .filter((f) => f.isoDate && f.isoDate >= activeRow.isoDate)
+    .slice(0, 6);
+  const nextFest = upcoming[0] || null;
+  const nextFestDays = nextFest ? daysBetweenISO(activeRow.isoDate, nextFest.isoDate) : null;
+
+  const prevRow = activeRow.id > 0 ? store.rows[activeRow.id - 1] : null;
+  const nextRow = activeRow.id < store.rows.length - 1 ? store.rows[activeRow.id + 1] : null;
+  const bookmarked = store.isBookmarked(activeRow.isoDate);
+  const vratDone = personal.isVratDone(activeRow.isoDate);
+  const familyMatches = personal.getFamilyEventsForRow(activeRow);
+  const existingNote = personal.getNote(activeRow.isoDate);
+
+  const bookmarkedRows = [...store.bookmarks]
+    .map((iso) => store.byDate.get(iso))
+    .filter(Boolean)
+    .sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+
+  // Back + Prev/Next day navigation when inspecting a specific clicked Tithi
+  const contextBarHtml = isCustomDay
+    ? `
+      <div class="day-context-bar no-print">
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <button type="button" class="btn btn-sm" id="backToMonthBtn">
+            <i data-lucide="arrow-left"></i> कैलेंडर पर लौटें
+          </button>
+          <button type="button" class="btn btn-sm btn-soft" id="resetToTodayBtn">
+            <i data-lucide="sun"></i> आज का पंचांग
+          </button>
+        </div>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn-sm" id="prevDayBtn" ${!prevRow ? 'disabled' : ''}>
+            <i data-lucide="chevron-left"></i> पिछला दिन
+          </button>
+          <button type="button" class="btn btn-sm" id="nextDayBtn" ${!nextRow ? 'disabled' : ''}>
+            अगला दिन <i data-lucide="chevron-right"></i>
+          </button>
+        </div>
+      </div>
+    `
+    : '';
+
+  // Live Active Choghadiya banner (shown when current time falls in this day)
+  const liveChoghadiyaHtml = astro.activeChoghadiya
+    ? `
+      <div class="live-choghadiya-banner quality-${astro.activeChoghadiya.quality}">
+        <div>
+          <div style="font-size:0.76rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">
+            अभी चल रहा चौघड़िया (${astro.activeChoghadiya.period === 'day' ? 'दिन' : 'रात्रि'})
+          </div>
+          <div style="font-size:1.2rem; font-weight:800; margin-top:2px;">
+            ${escapeHtml(astro.activeChoghadiya.hi)} चौघड़िया • ${escapeHtml(formatRange(astro.activeChoghadiya.start, astro.activeChoghadiya.end, d))}
+          </div>
+          <div style="font-size:0.82rem; color:var(--text-secondary);">
+            ${escapeHtml(astro.activeChoghadiya.desc)}
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:8px;">
+          ${getQualityBadge(astro.activeChoghadiya.quality)}
+          <span class="badge badge-accent">शेष ${escapeHtml(formatDigits(astro.remainingMinutes, d))} मि</span>
+        </div>
+      </div>
+    `
+    : '';
+
+  // Day Festivals + Family Tithi + Inline Personal Note & Vrat Card
+  const familyBlockHtml = familyMatches.length
+    ? `
+      <div class="dialog-family-box">
+        <div style="font-weight:700; margin-bottom:6px; color:var(--secondary);">परिवार तिथि (वार्षिक)</div>
+        ${familyMatches
+          .map((ev) => {
+            const meta = FAMILY_EVENT_TYPES[ev.type] || FAMILY_EVENT_TYPES.other;
+            return `<div style="font-size:0.92rem; font-weight:600;">• ${escapeHtml(ev.title)} <span style="color:var(--text-secondary); font-weight:500;">(${escapeHtml(meta.label)})</span>${ev.note ? ` — ${escapeHtml(ev.note)}` : ''}</div>`;
+          })
+          .join('')}
+      </div>
+    `
+    : '';
+
+  const festBlockHtml = activeRow.hasFestival
+    ? `
+      <div class="dialog-notes-box">
+        <div style="font-weight:700; margin-bottom:8px; color:var(--festival);">इस दिन के पर्व एवं विशेष</div>
+        <ul>${activeRow.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
+      </div>
+    `
+    : '';
+
+  const dayDetailsCardHtml = `
+    <section class="card stack-sm">
+      <div class="section-header" style="margin-bottom:2px;">
+        <h2 class="section-title"><i data-lucide="star"></i> दिन का विशेष विवरण, व्रत व निजी नोट</h2>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;" class="no-print">
+          <button type="button" class="btn btn-sm ${vratDone ? 'btn-primary' : ''}" id="dayVratBtn">
+            <i data-lucide="${vratDone ? 'check-circle-2' : 'circle'}"></i> ${vratDone ? 'व्रत पूर्ण ✓' : 'व्रत मार्क करें'}
+          </button>
+          <button type="button" class="btn btn-sm ${bookmarked ? 'btn-soft' : ''}" id="dayBookmarkBtn">
+            <i data-lucide="${bookmarked ? 'bookmark-check' : 'bookmark'}"></i> ${bookmarked ? 'सेव्ड' : 'बुकमार्क'}
+          </button>
+          <a href="${buildGoogleCalUrl(activeRow)}" target="_blank" rel="noopener noreferrer" class="btn btn-sm">
+            <i data-lucide="calendar-plus"></i> Google Cal
+          </a>
+          <button type="button" class="btn btn-sm" id="dayIcsBtn">
+            <i data-lucide="download"></i> .ICS
+          </button>
+        </div>
+      </div>
+
+      ${festBlockHtml}
+      ${familyBlockHtml}
+
+      <div class="detail-kv stack-sm no-print" style="gap:8px;">
+        <label class="detail-kv-label" for="todayPersonalNoteInput">इस तिथि का निजी नोट</label>
+        <textarea id="todayPersonalNoteInput" class="textarea-input" placeholder="इस दिन के लिए अपना रिमाइंडर या नोट लिखें...">${escapeHtml(existingNote)}</textarea>
+        <div style="display:flex; justify-content:flex-end;">
+          <button type="button" class="btn btn-sm btn-soft" id="todaySaveNoteBtn">
+            <i data-lucide="save"></i> नोट सेव करें
+          </button>
+        </div>
+      </div>
+    </section>
+  `;
+
+  const upcomingHtml = upcoming.length
+    ? upcoming
+        .map((f) => {
+          const dt = parseLocalISO(f.isoDate);
+          const dayNum = dt ? formatDigits(dt.getDate(), d) : '';
+          const monShort = dt ? dt.toLocaleString('en-IN', { month: 'short' }) : '';
+          return `
+            <button type="button" class="festival-item" data-iso="${escapeHtml(f.isoDate)}">
+              <div class="festival-date-box">
+                <div class="festival-date-day">${escapeHtml(dayNum)}</div>
+                <div class="festival-date-mon">${escapeHtml(monShort)}</div>
+              </div>
+              <div class="festival-info">
+                <div class="festival-title">${escapeHtml(f.combinedNotes)}</div>
+                <div class="festival-meta">${escapeHtml(f.monthHi)} • तिथि ${escapeHtml(formatDigits(f.tithi, d))}</div>
+              </div>
+              <div>${getCountdownBadge(activeRow.isoDate, f.isoDate, d)}</div>
+            </button>
+          `;
+        })
+        .join('')
+    : `<div class="empty-state"><p>आगामी पर्व डेटा रेंज में नहीं मिले।</p></div>`;
+
+  const bookmarksSection = bookmarkedRows.length
+    ? `
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title"><i data-lucide="bookmark"></i> बुकमार्क की गई तिथियाँ</h2>
+          <span class="badge">${formatDigits(bookmarkedRows.length, d)}</span>
+        </div>
+        <div class="festival-list">
+          ${bookmarkedRows
+            .map(
+              (r) => `
+              <button type="button" class="festival-item" style="border-left-color:var(--warning);" data-iso="${escapeHtml(r.isoDate)}">
+                <div class="festival-info">
+                  <div class="festival-title">${escapeHtml(r.combinedNotes || `${r.monthHi} — तिथि ${formatDigits(r.tithi, d)}`)}</div>
+                  <div class="festival-meta">${escapeHtml(formatGregorianFullHi(r.isoDate, r.weekday, d))}</div>
+                </div>
+                <span class="badge">${escapeHtml(formatGregorianShort(r.isoDate, d))}</span>
+              </button>
+            `
+            )
+            .join('')}
+        </div>
+      </section>
+    `
+    : '';
+
+  const activeSlots = choghadiyaTab === 'night' ? astro.nightChoghadiya : astro.dayChoghadiya;
+
+  container.innerHTML = `
+    <div class="stack-md">
+      ${contextBarHtml}
+
+      <!-- Hero Panchang Card -->
+      ${buildHeroBannerHtml(activeRow, { mode: 'today', useDev: d })}
+
+      <!-- Live Muhurat, Astronomy & Choghadiya Engine -->
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title"><i data-lucide="clock-3"></i> मुहूर्त, सूर्योदय एवं चौघड़िया (${escapeHtml(store.location.name)})</h2>
+          <button type="button" class="btn btn-sm no-print" id="changeCityBtn">
+            <i data-lucide="map-pin"></i> शहर बदलें
+          </button>
+        </div>
+
+        ${liveChoghadiyaHtml}
+
+        <div class="grid-4" style="margin-bottom:16px;">
+          <div class="detail-kv">
+            <div class="detail-kv-label">सूर्योदय / सूर्यास्त</div>
+            <div class="detail-kv-val">${escapeHtml(formatTimeIST(astro.sunrise, d))} • ${escapeHtml(formatTimeIST(astro.sunset, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">दिनमान: ${escapeHtml(formatDigits(astro.dayLengthText, d))}</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">अभिजित मुहूर्त (शुभ)</div>
+            <div class="detail-kv-val" style="color:var(--success);">
+              ${astro.abhijit.isWednesday ? 'बुधवार (त्याज्य)' : escapeHtml(formatRange(astro.abhijit.start, astro.abhijit.end, d))}
+            </div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">मध्याह्न: ${escapeHtml(formatTimeIST(astro.solarNoon, d))}</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">राहुकाल (अशुभ)</div>
+            <div class="detail-kv-val" style="color:var(--danger);">${escapeHtml(formatRange(astro.rahuKaal.start, astro.rahuKaal.end, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">यमगण्ड: ${escapeHtml(formatRange(astro.yamaganda.start, astro.yamaganda.end, d))}</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">चंद्र कला एवं गुलिक काल</div>
+            <div class="detail-kv-val">${astro.moon.emoji} ${escapeHtml(astro.moon.nameHi)} (${escapeHtml(formatDigits(astro.moon.illumination, d))}%)</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">गुलिक: ${escapeHtml(formatRange(astro.gulikaKaal.start, astro.gulikaKaal.end, d))}</div>
+          </div>
+        </div>
+
+        <div class="section-header" style="margin-bottom:10px;">
+          <span style="font-weight:700; font-size:0.94rem;">चौघड़िया सारणी</span>
+          <div class="chip-row no-print">
+            <button type="button" class="chip ${choghadiyaTab === 'day' ? 'active' : ''}" data-chog-tab="day">दिन का चौघड़िया</button>
+            <button type="button" class="chip ${choghadiyaTab === 'night' ? 'active' : ''}" data-chog-tab="night">रात्रि का चौघड़िया</button>
+          </div>
+        </div>
+
+        <div class="choghadiya-grid" id="choghadiyaGrid">
+          ${buildChoghadiyaSlotsHtml(activeSlots, astro.activeChoghadiya, d)}
+        </div>
+      </section>
+
+      <!-- Day Details, Family Tithi, Vrat & Personal Note -->
+      ${dayDetailsCardHtml}
+
+      <!-- Quick Stats Grid -->
+      <section class="grid-3">
+        <div class="stat-card">
+          <span class="stat-label">${isCustomDay ? 'इस तिथि से अगला पर्व' : 'अगला प्रमुख पर्व'}</span>
+          <span class="stat-value" style="font-size:1.1rem;">${nextFest ? escapeHtml(nextFest.noteItems[0]) : '—'}</span>
+          <span class="stat-sub">${
+            nextFest
+              ? `${escapeHtml(formatGregorianShort(nextFest.isoDate, d))}${
+                  nextFestDays === 0
+                    ? ' (इसी दिन)'
+                    : nextFestDays === 1
+                    ? ' (अगले दिन)'
+                    : nextFestDays > 1
+                    ? ` (${formatDigits(nextFestDays, d)} दिन बाद)`
+                    : ''
+                }`
+              : 'कोई आगामी पर्व नहीं'
+          }</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">${escapeHtml(activeMonth ? activeMonth.nameHi : 'इस माह')} के पर्व</span>
+          <span class="stat-value">${formatDigits(activeMonth ? activeMonth.festivalCount : 0, d)}</span>
+          <span class="stat-sub">संवत ${escapeHtml(formatDigits(activeRow.vikramYear, d))} • ${escapeHtml(activeRow.ritu || '—')}</span>
+        </div>
+
+        <div class="stat-card">
+          <span class="stat-label">व्यक्तिगत संग्रह</span>
+          <span class="stat-value">${formatDigits(personal.familyEvents.length, d)} परिवार तिथि</span>
+          <span class="stat-sub">${formatDigits(personal.vratLog.size, d)} व्रत पूर्ण • ${formatDigits(store.bookmarks.size, d)} बुकमार्क</span>
+        </div>
+      </section>
+
+      <!-- Upcoming Festivals -->
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title"><i data-lucide="sparkles"></i> ${isCustomDay ? 'इस तिथि के बाद के पर्व' : 'आगामी पर्व एवं व्रत'}</h2>
+          <button type="button" class="btn btn-sm btn-soft no-print" id="viewAllFestivalsBtn">
+            सभी देखें <i data-lucide="arrow-right"></i>
+          </button>
+        </div>
+        <div class="festival-list" id="upcomingFestList">
+          ${upcomingHtml}
+        </div>
+      </section>
+
+      ${bookmarksSection}
+    </div>
+  `;
+
+  bindHeroBannerEvents(container, activeRow, { openDayModal, navigate });
+
+  // Choghadiya Day / Night switcher
+  container.querySelectorAll('[data-chog-tab]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      choghadiyaTab = btn.dataset.chogTab;
+      container.querySelectorAll('[data-chog-tab]').forEach((c) => c.classList.toggle('active', c === btn));
+      const grid = container.querySelector('#choghadiyaGrid');
+      const slots = choghadiyaTab === 'night' ? astro.nightChoghadiya : astro.dayChoghadiya;
+      if (grid) grid.innerHTML = buildChoghadiyaSlotsHtml(slots, astro.activeChoghadiya, d);
+    });
+  });
+
+  container.querySelector('#changeCityBtn')?.addEventListener('click', () => navigate('settings'));
+
+  container.querySelector('#backToMonthBtn')?.addEventListener('click', () => {
+    store.setSelectedMonth(activeRow.monthIndex);
+    navigate('calendar');
+  });
+
+  container.querySelector('#resetToTodayBtn')?.addEventListener('click', () => navigate('today'));
+
+  container.querySelector('#prevDayBtn')?.addEventListener('click', () => {
+    if (prevRow) navigate('today', `date=${encodeURIComponent(prevRow.isoDate)}`);
+  });
+
+  container.querySelector('#nextDayBtn')?.addEventListener('click', () => {
+    if (nextRow) navigate('today', `date=${encodeURIComponent(nextRow.isoDate)}`);
+  });
+
+  container.querySelector('#dayIcsBtn')?.addEventListener('click', () => {
+    downloadICS(activeRow);
+    showToast('कैलेंडर (.ics) फाइल डाउनलोड हुई');
+  });
+
+  container.querySelector('#dayBookmarkBtn')?.addEventListener('click', () => {
+    const added = store.toggleBookmark(activeRow.isoDate);
+    showToast(added ? 'तारीख बुकमार्क की गई' : 'बुकमार्क हटाया गया');
+    renderToday(container, { openDayModal, navigate, targetDate });
+    refreshIcons(container);
+  });
+
+  container.querySelector('#dayVratBtn')?.addEventListener('click', () => {
+    const done = personal.toggleVrat(activeRow.isoDate);
+    showToast(done ? 'व्रत रिकॉर्ड में जोड़ा गया' : 'व्रत रिकॉर्ड से हटाया गया');
+    renderToday(container, { openDayModal, navigate, targetDate });
+    refreshIcons(container);
+  });
+
+  container.querySelector('#todaySaveNoteBtn')?.addEventListener('click', () => {
+    const val = container.querySelector('#todayPersonalNoteInput').value;
+    personal.setNote(activeRow.isoDate, val);
+    showToast(val.trim() ? 'निजी नोट सेव किया गया' : 'नोट हटाया गया');
+  });
+
+  container.querySelector('#viewAllFestivalsBtn')?.addEventListener('click', () => navigate('festivals'));
+
+  container.querySelectorAll('.festival-item[data-iso]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const row = store.byDate.get(btn.dataset.iso);
+      if (row) openDayModal(row);
+    });
+  });
+}

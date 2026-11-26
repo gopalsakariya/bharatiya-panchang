@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="hi" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b0d12" id="themeColorMeta">
+  <meta name="description" content="भारतीय पंचांग — Vikram Samvat & Hindu Tithi Calendar, Live Choghadiya, Festivals, Family Tithi Tracker, Jap Mala & Offline PWA">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="भारतीय पंचांग">
+
+  <title>भारतीय पंचांग | Bharatiya Panchang</title>
+
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/svg+xml" href="./assets/icons/icon.svg">
+  <link rel="apple-touch-icon" href="./assets/icons/icon.svg">
+
+  <!-- Modern Indic + Geometric Typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Devanagari:wght@400;500;600;700;800&family=Noto+Sans+Gujarati:wght@400;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
+
+  <!-- Modular Design System -->
+  <link rel="stylesheet" href="./css/tokens.css">
+  <link rel="stylesheet" href="./css/layout.css">
+  <link rel="stylesheet" href="./css/components.css">
+
+  <!-- Crisp Vector Icons (Zero Build CDN) -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Desktop Left Sidebar -->
+    <aside class="sidebar" id="appSidebar" aria-label="मुख्य नेविगेशन">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <img src="./assets/icons/icon.svg" alt="" width="38" height="38">
+        </div>
+        <div class="brand-text">
+          <span class="brand-title" id="sidebarBrandTitle">भारतीय पंचांग</span>
+          <span class="brand-sub" id="sidebarSamvat">विक्रम संवत</span>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" id="sidebarNav">
+        <a href="#/calendar" class="nav-item" data-route="calendar">
+          <i data-lucide="calendar-days"></i>
+          <span data-nav-label="calendarFull">मासिक पंचांग</span>
+        </a>
+        <a href="#/today" class="nav-item" data-route="today">
+          <i data-lucide="sun"></i>
+          <span data-nav-label="todayFull">आज का पंचांग</span>
+        </a>
+        <a href="#/festivals" class="nav-item" data-route="festivals">
+          <i data-lucide="sparkles"></i>
+          <span data-nav-label="festivalsFull">पर्व एवं व्रत</span>
+        </a>
+        <a href="#/tools" class="nav-item" data-route="tools">
+          <i data-lucide="compass"></i>
+          <span data-nav-label="toolsFull">कनवर्टर, माला व परिवार</span>
+        </a>
+        <a href="#/settings" class="nav-item" data-route="settings">
+          <i data-lucide="sliders-horizontal"></i>
+          <span data-nav-label="settingsFull">सेटिंग्स व ऑफलाइन</span>
+        </a>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="btn btn-primary btn-full hidden" id="installPwaBtn">
+          <i data-lucide="download"></i>
+          <span>ऐप इंस्टॉल करें</span>
+        </button>
+
+        <div class="status-pill" id="syncStatusChip" title="डेटा सिंक स्थिति">
+          <span class="status-dot"></span>
+          <span class="status-text">लोड हो रहा है...</span>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Workspace Column -->
+    <div class="workspace">
+      <!-- Sticky Translucent Top Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mobile-brand-dot">
+            <img src="./assets/icons/icon.svg" alt="भारतीय पंचांग" width="28" height="28">
+          </div>
+          <div>
+            <h1 class="topbar-title" id="topBarTitle">मासिक पंचांग</h1>
+            <p class="topbar-subtitle" id="topBarSubtitle">विक्रम संवत • सनातन कालगणना</p>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <button type="button" class="icon-btn" id="quickSearchBtn" aria-label="तुरंत खोजें" title="तुरंत खोजें (Ctrl+K)">
+            <i data-lucide="search"></i>
+          </button>
+          <button type="button" class="icon-btn" id="quickTodayBtn" aria-label="आज का पंचांग" title="आज का पंचांग (T)">
+            <i data-lucide="sun"></i>
+          </button>
+          <button type="button" class="icon-btn" id="quickThemeBtn" aria-label="थीम बदलें" title="थीम बदलें">
+            <i data-lucide="palette"></i>
+          </button>
+        </div>
+      </header>
+
+      <!-- Dynamic Multi-Page Viewport -->
+      <main class="main-content" id="appMain" tabindex="-1">
+        <div class="skeleton-stack" aria-busy="true">
+          <div class="skeleton skeleton-hero"></div>
+          <div class="skeleton-grid">
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+            <div class="skeleton skeleton-card"></div>
+          </div>
+        </div>
+      </main>
+    </div>
+
+    <!-- Mobile Native-Style Bottom Tab Bar -->
+    <nav class="bottom-nav" id="bottomNav" aria-label="मोबाइल नेविगेशन">
+      <a href="#/calendar" class="bottom-tab" data-route="calendar">
+        <i data-lucide="calendar-days"></i>
+        <span data-nav-label="calendar">कैलेंडर</span>
+      </a>
+      <a href="#/today" class="bottom-tab" data-route="today">
+        <i data-lucide="sun"></i>
+        <span data-nav-label="today">आज</span>
+      </a>
+      <a href="#/festivals" class="bottom-tab" data-route="festivals">
+        <i data-lucide="sparkles"></i>
+        <span data-nav-label="festivals">पर्व</span>
+      </a>
+      <a href="#/tools" class="bottom-tab" data-route="tools">
+        <i data-lucide="compass"></i>
+        <span data-nav-label="tools">साधन</span>
+      </a>
+      <a href="#/settings" class="bottom-tab" data-route="settings">
+        <i data-lucide="sliders-horizontal"></i>
+        <span data-nav-label="settings">सेटिंग्स</span>
+      </a>
+    </nav>
+  </div>
+
+  <!-- Native Dialog Modal / Bottom Sheet for Day Details -->
+  <dialog class="detail-dialog" id="dayModal" aria-labelledby="modalHeaderTitle">
+    <div class="dialog-sheet">
+      <div class="dialog-handle" aria-hidden="true"></div>
+      <div class="dialog-header">
+        <div class="dialog-header-main">
+          <span class="badge badge-accent" id="modalMonthBadge">माह</span>
+          <h2 class="dialog-title" id="modalHeaderTitle">तिथि</h2>
+          <p class="dialog-sub" id="modalHeaderSub">दिनांक</p>
+        </div>
+        <div class="dialog-header-actions">
+          <button type="button" class="btn btn-soft btn-sm" id="modalFullViewBtn">
+            <i data-lucide="maximize-2"></i>
+            <span>पूर्ण तिथि देखें</span>
+          </button>
+          <button type="button" class="icon-btn" id="modalCloseBtn" aria-label="बंद करें">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+      <div class="dialog-body" id="modalBody"></div>
+      <div class="dialog-actions" id="modalActions"></div>
+    </div>
+  </dialog>
+
+  <!-- Ctrl+K Command Palette / Universal Hinglish Search -->
+  <dialog class="cmd-dialog" id="cmdModal" aria-label="त्वरित खोज">
+    <div class="cmd-sheet">
+      <div class="cmd-input-row">
+        <i data-lucide="search"></i>
+        <input
+          type="search"
+          id="cmdSearchInput"
+          class="cmd-input"
+          placeholder="पर्व (जैसे Diwali, Ekadashi), माह, परिवार तिथि या पेज खोजें..."
+          autocomplete="off"
+        >
+        <kbd class="kbd-hint">ESC</kbd>
+      </div>
+      <div class="cmd-results" id="cmdResults"></div>
+    </div>
+  </dialog>
+
+  <!-- Toast Notification Stack -->
+  <div class="toast-container" id="toastContainer" aria-live="polite"></div>
+
+  <!-- Application Entry Point (Native ES Module) -->
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>
