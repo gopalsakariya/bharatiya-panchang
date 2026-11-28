@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'panchang-pro-v4';
-const DATA_CACHE = 'panchang-data-v4';
+const CACHE_VERSION = 'panchang-pro-v5';
+const DATA_CACHE = 'panchang-data-v5';
 
 const APP_SHELL = [
   './',
