@@ -28,7 +28,6 @@ class PanchangStore {
 
     this.theme = localStorage.getItem(CONFIG.STORAGE_KEYS.THEME) || 'dark';
     this.lang = localStorage.getItem(CONFIG.STORAGE_KEYS.LANG) || 'hi';
-    // Devanagari numerals (१, २, ३) ON by default unless user explicitly chooses 'en'
     this.useDevanagariDigits = localStorage.getItem(CONFIG.STORAGE_KEYS.NUMERALS) !== 'en';
     this.location = this._loadLocation();
     this.bookmarks = this._loadBookmarks();
@@ -43,6 +42,23 @@ class PanchangStore {
 
   notify(event = 'update') {
     this.listeners.forEach((fn) => fn(event, this));
+  }
+
+  /**
+   * Re-evaluate 4:15 AM day boundary (called on init & 4:15 AM timer)
+   */
+  refreshTodayBoundary(shouldNotify = true) {
+    const freshToday = getLocalTodayISO();
+    if (freshToday !== this.todayISO) {
+      this.todayISO = freshToday;
+      this.rows.forEach((row) => {
+        row.isToday = row.isoDate === freshToday;
+        row.isPast = Boolean(row.isoDate && row.isoDate < freshToday);
+      });
+      if (shouldNotify) this.notify('ready');
+      return true;
+    }
+    return false;
   }
 
   _loadLocation() {
@@ -227,6 +243,7 @@ class PanchangStore {
   }
 
   _hydrate(rawRows) {
+    this.todayISO = getLocalTodayISO();
     this.rows = [];
     this.months = [];
     this.festivals = [];
@@ -276,7 +293,8 @@ class PanchangStore {
         combinedNotes,
         noteItems,
         hasFestival: noteItems.length > 0,
-        isToday: isoDate === this.todayISO
+        isToday: isoDate === this.todayISO,
+        isPast: Boolean(isoDate && isoDate < this.todayISO)
       };
 
       this.rows.push(entry);

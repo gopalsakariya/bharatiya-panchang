@@ -2,15 +2,39 @@ import { MONTH_TRANSLATIONS, MONTH_SHORT_HI, WEEKDAYS } from './config.js';
 
 const DEVANAGARI_DIGITS = ['०', '१', '२', '३', '४', '५', '६', '७', '८', '९'];
 
+// Hindu Panchang day rolls over at 4:15 AM local time instead of 12:00 AM midnight
+export const HINDU_DAY_START_HOUR = 4;
+export const HINDU_DAY_START_MINUTE = 15;
+const HINDU_DAY_OFFSET_MS = (HINDU_DAY_START_HOUR * 60 + HINDU_DAY_START_MINUTE) * 60 * 1000;
+
 /**
- * Local YYYY-MM-DD date string (safe between 12:00 AM - 5:30 AM IST)
+ * Local YYYY-MM-DD date string where a new day begins at 4:15 AM local time
  */
-export function getLocalTodayISO() {
-  const now = new Date();
-  const y = now.getFullYear();
-  const m = String(now.getMonth() + 1).padStart(2, '0');
-  const d = String(now.getDate()).padStart(2, '0');
+export function getLocalTodayISO(now = new Date()) {
+  const shifted = new Date(now.getTime() - HINDU_DAY_OFFSET_MS);
+  const y = shifted.getFullYear();
+  const m = String(shifted.getMonth() + 1).padStart(2, '0');
+  const d = String(shifted.getDate()).padStart(2, '0');
   return `${y}-${m}-${d}`;
+}
+
+/**
+ * Milliseconds remaining until the next 4:15 AM local rollover
+ */
+export function getMsUntilNextHinduDay(now = new Date()) {
+  const nextSwitch = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate(),
+    HINDU_DAY_START_HOUR,
+    HINDU_DAY_START_MINUTE,
+    1,
+    0
+  );
+  if (now >= nextSwitch) {
+    nextSwitch.setDate(nextSwitch.getDate() + 1);
+  }
+  return Math.max(1000, nextSwitch.getTime() - now.getTime());
 }
 
 /**
@@ -82,7 +106,6 @@ export function translateMonth(englishName) {
     const regex = new RegExp(`\\b${eng}\\b`, 'gi');
     result = result.replace(regex, hin);
   }
-  // Fallback substring match for compound names if word boundary missed
   for (const [eng, hin] of MONTH_TRANSLATIONS) {
     if (result.toLowerCase().includes(eng.toLowerCase())) {
       result = result.replace(new RegExp(eng, 'gi'), hin);

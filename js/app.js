@@ -2,7 +2,14 @@ import { store } from './store.js';
 import { personal } from './personal.js';
 import { matchesFuzzyQuery } from './voice.js';
 import { navigate, renderCurrentRoute, openDayModal, initModalHandlers, applyLanguageLabels } from './router.js';
-import { escapeHtml, formatDigits, formatGregorianShort, showToast, refreshIcons } from './utils.js';
+import {
+  escapeHtml,
+  formatDigits,
+  formatGregorianShort,
+  getMsUntilNextHinduDay,
+  showToast,
+  refreshIcons
+} from './utils.js';
 
 let deferredInstallPrompt = null;
 
@@ -75,6 +82,21 @@ export function canInstallPwa() {
   return Boolean(deferredInstallPrompt);
 }
 
+/**
+ * Automatically advance Panchang date at 4:15 AM local time
+ */
+function scheduleHinduDayRollover() {
+  const ms = getMsUntilNextHinduDay();
+  setTimeout(() => {
+    const changed = store.refreshTodayBoundary(true);
+    if (changed) {
+      store.jumpToDate(store.todayISO, true);
+      showToast('प्रातः ४:१५ — नया हिन्दू पंचांग दिवस प्रारंभ');
+    }
+    scheduleHinduDayRollover();
+  }, ms);
+}
+
 // ==========================================================================
 // CTRL+K UNIVERSAL COMMAND PALETTE (Hinglish Fuzzy Search)
 // ==========================================================================
@@ -89,7 +111,6 @@ function setupCommandPalette() {
     const q = query.trim();
     const items = [];
 
-    // 1. Quick navigation shortcuts when query is empty
     if (!q) {
       items.push(
         { type: 'nav', route: 'calendar', title: 'मासिक पंचांग खोलें', sub: 'कैलेंडर व 3 ड्रॉपडाउन', badge: 'पेज' },
@@ -99,7 +120,6 @@ function setupCommandPalette() {
       );
     }
 
-    // 2. Match Family Tithis
     if (q && personal.familyEvents.length > 0) {
       personal.familyEvents
         .filter((ev) => `${ev.title} ${ev.monthHi} ${ev.tithi}`.toLowerCase().includes(q.toLowerCase()))
@@ -115,7 +135,6 @@ function setupCommandPalette() {
         });
     }
 
-    // 3. Match Months
     if (q) {
       store.months
         .filter((m) => `${m.nameHi} ${m.name} ${m.year}`.toLowerCase().includes(q.toLowerCase()))
@@ -131,7 +150,6 @@ function setupCommandPalette() {
         });
     }
 
-    // 4. Fuzzy-match Festivals (supports Hinglish like diwali, ekadashi, shivratri)
     const festPool = q
       ? store.festivals.filter((r) => matchesFuzzyQuery(r, q)).slice(0, 10)
       : store.getUpcomingFestivals(4);
@@ -142,7 +160,7 @@ function setupCommandPalette() {
         rowId: r.id,
         title: r.combinedNotes,
         sub: `${r.monthHi} • तिथि ${formatDigits(r.tithi, d)} • ${formatGregorianShort(r.isoDate, d)}`,
-        badge: 'पर्व'
+        badge: r.isPast ? 'बीत चुका' : 'पर्व'
       });
     });
 
@@ -212,7 +230,6 @@ function bindGlobalControls() {
     if (window.openCommandPalette) window.openCommandPalette();
   });
 
-  // Keyboard shortcuts
   window.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
@@ -252,6 +269,7 @@ async function bootstrap() {
   bindGlobalControls();
   applyLanguageLabels();
   refreshIcons();
+  scheduleHinduDayRollover();
 
   store.subscribe((event) => {
     updateSyncBadge();
@@ -261,8 +279,8 @@ async function bootstrap() {
   });
 
   personal.subscribe((area) => {
-    if (area === 'import') {
-      store.reloadBookmarks();
+    if (['import', 'family', 'notes'].includes(area)) {
+      if (area === 'import') store.reloadBookmarks();
       renderCurrentRoute();
     }
   });

@@ -198,7 +198,7 @@ a {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 10px;
 }
 
 .topbar-left {
@@ -206,6 +206,12 @@ a {
   align-items: center;
   gap: 10px;
   min-width: 0;
+  flex: 1;
+}
+
+.topbar-left > div:last-child {
+  min-width: 0;
+  flex: 1;
 }
 
 .mobile-brand-dot {
@@ -235,7 +241,7 @@ a {
 .topbar-actions {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
   flex-shrink: 0;
 }
 
@@ -314,11 +320,24 @@ a {
   }
 
   .topbar {
-    padding: calc(10px + env(safe-area-inset-top)) 16px 10px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+  }
+
+  .topbar-title {
+    font-size: 1.12rem;
+  }
+
+  .topbar-subtitle {
+    font-size: 0.72rem;
+  }
+
+  .topbar-actions .icon-btn {
+    width: 36px;
+    height: 36px;
   }
 
   .main-content {
-    padding: 16px 14px calc(var(--bottom-nav-height) + 28px + env(safe-area-inset-bottom));
+    padding: 14px 12px calc(var(--bottom-nav-height) + 28px + env(safe-area-inset-bottom));
   }
 
   .bottom-nav {
@@ -326,11 +345,19 @@ a {
   }
 }
 
-/* --- PRINT STYLESHEET --- */
+/* --- PRINT STYLESHEET (Preserves Active Theme Colors & Layout) --- */
 @media print {
+  * {
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+  }
+
+  html,
   body {
-    background: #fff !important;
-    color: #000 !important;
+    background: var(--bg-canvas) !important;
+    color: var(--text-primary) !important;
+    min-height: auto !important;
   }
 
   .sidebar,
@@ -338,6 +365,7 @@ a {
   .bottom-nav,
   .toast-container,
   .detail-dialog,
+  .cmd-dialog,
   .no-print {
     display: none !important;
   }
@@ -348,23 +376,28 @@ a {
 
   .topbar {
     position: static !important;
-    background: #fff !important;
-    border-bottom: 2px solid #000 !important;
-    padding: 0 0 10px !important;
+    background: var(--bg-surface) !important;
+    border-bottom: 1px solid var(--border-strong) !important;
+    padding: 10px 16px !important;
+    backdrop-filter: none !important;
   }
 
   .main-content {
     max-width: 100% !important;
-    padding: 12px 0 !important;
+    padding: 14px 16px !important;
   }
 
   .card,
+  .hero-card,
+  .stat-card,
   .day-cell,
-  .festival-item {
-    background: #fff !important;
-    color: #000 !important;
-    border-color: #999 !important;
+  .festival-item,
+  .choghadiya-slot {
     box-shadow: none !important;
     break-inside: avoid;
+  }
+
+  .day-cell {
+    min-height: 64px !important;
   }
 }

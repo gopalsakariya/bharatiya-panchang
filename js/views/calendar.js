@@ -5,6 +5,7 @@ import {
   escapeHtml,
   formatDigits,
   formatGregorianShort,
+  daysBetweenISO,
   getDayOffset,
   getWeekdayMeta,
   refreshIcons
@@ -77,6 +78,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
   monthObj.rows.forEach((row) => {
     const classes = ['day-cell'];
     if (row.isToday) classes.push('is-today');
+    else if (row.isPast) classes.push('is-past');
     if (row.hasFestival) classes.push('has-festival');
     if (row.isSplitTithi) classes.push('is-split');
     if (selectedRowId === row.id) classes.push('is-selected');
@@ -91,6 +93,11 @@ export function renderCalendar(container, { openDayModal, navigate }) {
     if (familyEvents.length > 0) {
       familyEvents.forEach((ev) => monthFamilyMatches.push({ row, ev }));
     }
+
+    const pastMarkHtml =
+      row.isPast && !row.isToday
+        ? `<span class="day-past-mark" title="बीत चुका दिन" aria-hidden="true">✕</span>`
+        : '';
 
     const hasDots = row.hasFestival || isSaved || familyEvents.length > 0 || hasPersonalNote;
     const dots = hasDots
@@ -107,8 +114,9 @@ export function renderCalendar(container, { openDayModal, navigate }) {
         type="button"
         class="${classes.join(' ')}"
         data-row-id="${row.id}"
-        aria-label="${escapeHtml(`${row.monthHi} तिथि ${row.tithi}, ${gregShort}${row.hasFestival ? ', ' + row.combinedNotes : ''}`)}"
+        aria-label="${escapeHtml(`${row.monthHi} तिथि ${row.tithi}, ${gregShort}${row.isPast ? ' (बीत चुका)' : ''}${row.hasFestival ? ', ' + row.combinedNotes : ''}`)}"
       >
+        ${pastMarkHtml}
         ${dots}
         <span class="day-tithi ${compactClass}">${escapeHtml(tithiDisplay)}</span>
         <span class="day-greg">${escapeHtml(gregShort)}</span>
@@ -133,8 +141,15 @@ export function renderCalendar(container, { openDayModal, navigate }) {
     ? monthFestivals
         .map((r) => {
           const wk = getWeekdayMeta(r.weekday);
+          const diff = daysBetweenISO(store.todayISO, r.isoDate);
+          let statusBadge = '';
+          if (r.isPast) statusBadge = '<span class="badge badge-past">बीत चुका ✓</span>';
+          else if (diff === 0) statusBadge = '<span class="badge badge-accent">आज</span>';
+          else if (diff === 1) statusBadge = '<span class="badge badge-festival">कल</span>';
+          else if (diff > 1) statusBadge = `<span class="badge">${formatDigits(diff, d)} दिन</span>`;
+
           return `
-            <button type="button" class="festival-item" data-row-id="${r.id}">
+            <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" data-row-id="${r.id}">
               <div class="festival-date-box">
                 <div class="festival-date-day">${escapeHtml(formatDigits(r.tithi, d))}</div>
                 <div class="festival-date-mon">तिथि</div>
@@ -143,7 +158,10 @@ export function renderCalendar(container, { openDayModal, navigate }) {
                 <div class="festival-title">${escapeHtml(r.combinedNotes)}</div>
                 <div class="festival-meta">${escapeHtml(formatGregorianShort(r.isoDate, d))}${wk ? ` • ${escapeHtml(wk.full)}` : ''}</div>
               </div>
-              <i data-lucide="chevron-right" style="color:var(--text-muted);"></i>
+              <div style="display:flex; align-items:center; gap:6px;">
+                ${statusBadge}
+                <i data-lucide="chevron-right" style="color:var(--text-muted);"></i>
+              </div>
             </button>
           `;
         })
@@ -162,7 +180,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
             .map(({ row, ev }) => {
               const meta = FAMILY_EVENT_TYPES[ev.type] || FAMILY_EVENT_TYPES.other;
               return `
-                <button type="button" class="festival-item" style="border-left-color:var(--secondary);" data-row-id="${row.id}">
+                <button type="button" class="festival-item ${row.isPast ? 'is-past' : ''}" style="border-left-color:var(--secondary);" data-row-id="${row.id}">
                   <div class="festival-date-box">
                     <div class="festival-date-day" style="color:var(--secondary);">${escapeHtml(formatDigits(row.tithi, d))}</div>
                     <div class="festival-date-mon">तिथि</div>
@@ -171,7 +189,10 @@ export function renderCalendar(container, { openDayModal, navigate }) {
                     <div class="festival-title">${escapeHtml(ev.title)}</div>
                     <div class="festival-meta">${escapeHtml(meta.label)} • ${escapeHtml(formatGregorianShort(row.isoDate, d))}</div>
                   </div>
-                  <i data-lucide="chevron-right" style="color:var(--text-muted);"></i>
+                  <div style="display:flex; align-items:center; gap:6px;">
+                    ${row.isPast ? '<span class="badge badge-past">बीत चुका ✓</span>' : ''}
+                    <i data-lucide="chevron-right" style="color:var(--text-muted);"></i>
+                  </div>
                 </button>
               `;
             })
@@ -187,7 +208,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
 
   container.innerHTML = `
     <div class="stack-md">
-      <!-- Today's Panchang Banner -->
+      <!-- Today's Panchang Banner + Next Festival/Note Countdown -->
       ${heroBannerSection}
 
       <section class="card">
@@ -218,7 +239,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
             </button>
           </div>
 
-          <div style="display:flex; gap:8px; align-self:flex-end;">
+          <div class="toolbar-quick-btns">
             <button type="button" class="btn btn-soft btn-sm" id="calTodayBtn">
               <i data-lucide="calendar-check-2"></i> आज
             </button>
@@ -248,6 +269,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
         <!-- Legend -->
         <div style="display:flex; flex-wrap:wrap; gap:14px; margin-top:14px; font-size:0.78rem; color:var(--text-secondary);">
           <span style="display:inline-flex; align-items:center; gap:6px;"><span style="width:10px; height:10px; border-radius:3px; border:2px solid var(--accent); display:inline-block;"></span> आज</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;"><strong style="color:var(--text-muted); font-size:0.75rem;">✕</strong> बीत चुका दिन</span>
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-festival" style="display:inline-block;"></span> पर्व / विशेष</span>
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-family" style="display:inline-block;"></span> परिवार तिथि</span>
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-note" style="display:inline-block;"></span> निजी नोट</span>

@@ -199,12 +199,13 @@ export function renderFestivals(container, { openDayModal }) {
         const vratMarked = personal.isVratDone(r.isoDate);
 
         let badge = '';
-        if (diff === 0) badge = '<span class="badge badge-accent">आज</span>';
+        if (r.isPast) badge = '<span class="badge badge-past">बीत चुका ✓</span>';
+        else if (diff === 0) badge = '<span class="badge badge-accent">आज</span>';
         else if (diff === 1) badge = '<span class="badge badge-festival">कल</span>';
         else if (diff > 1 && diff <= 45) badge = `<span class="badge">${formatDigits(diff, d)} दिन</span>`;
 
         return `
-          <button type="button" class="festival-item" data-row-id="${r.id}">
+          <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" data-row-id="${r.id}">
             <div class="festival-date-box">
               <div class="festival-date-day">${escapeHtml(dayNum)}</div>
               <div class="festival-date-mon">${escapeHtml(monShort)}</div>
