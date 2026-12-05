@@ -57,7 +57,7 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
         </button>
       </div>
 
-      <!-- Sticky Live Preview Card (Updates live while you edit below) -->
+      <!-- Live Preview Card (Scrolls naturally so all edit controls below stay 100% visible) -->
       <section class="poster-page-preview-card" id="posterPagePreviewCard">
         <div class="poster-page-canvas-wrap ${previewExpanded ? 'is-expanded' : ''}" id="posterPageCanvasWrap">
           <canvas id="posterPageCanvas" width="1080" height="1350"></canvas>
@@ -71,13 +71,16 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
       <!-- Full Scrollable Customization Controls -->
       <section class="stack-sm" id="posterPageControls"></section>
 
-      <!-- Bottom Fixed Share & Download Bar -->
+      <!-- Bottom Fixed Preview-Jump, Share & Download Bar -->
       <div class="poster-page-bottom-bar">
+        <button type="button" class="btn btn-soft" id="posterPageTopBtn" title="ऊपर प्रीव्यू देखें">
+          <i data-lucide="arrow-up"></i> प्रीव्यू
+        </button>
         <button type="button" class="btn btn-primary" id="posterPageShareBtn">
-          <i data-lucide="share-2"></i> WhatsApp / शेयर करें
+          <i data-lucide="share-2"></i> WhatsApp शेयर
         </button>
         <button type="button" class="btn" id="posterPageDownloadBtn">
-          <i data-lucide="download"></i> PNG डाउनलोड
+          <i data-lucide="download"></i> PNG सेव
         </button>
       </div>
     </div>
@@ -111,7 +114,6 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
   rebuildControls();
   redraw();
 
-  // Re-draw once web fonts settle
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => redraw()).catch(() => {});
   }
@@ -125,7 +127,12 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     }
   });
 
-  // Expand / Collapse live preview height while editing
+  // Scroll smoothly back to top preview
+  container.querySelector('#posterPageTopBtn')?.addEventListener('click', () => {
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+
+  // Expand / Collapse live preview height
   sizeBtn?.addEventListener('click', () => {
     previewExpanded = !previewExpanded;
     canvasWrap?.classList.toggle('is-expanded', previewExpanded);

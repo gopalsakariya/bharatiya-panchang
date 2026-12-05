@@ -28,7 +28,7 @@
 
 /* --- DEDICATED FULL-PAGE POSTER STUDIO LAYOUT --- */
 .poster-page-shell {
-  padding-bottom: 76px;
+  padding-bottom: 84px;
 }
 
 .poster-page-topbar {
@@ -42,35 +42,34 @@
   padding: 10px 12px;
 }
 
+/* Normal flow (non-sticky) so preview scrolls away cleanly when editing below */
 .poster-page-preview-card {
-  position: sticky;
-  top: 64px;
-  z-index: 20;
+  position: relative;
   background: var(--bg-surface);
   border: 1px solid var(--border-strong);
   border-radius: 18px;
-  padding: 12px;
+  padding: 14px;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 10px;
-  box-shadow: var(--shadow-md);
+  box-shadow: var(--shadow-sm);
 }
 
 .poster-page-canvas-wrap {
   width: 100%;
-  max-width: 195px;
+  max-width: 245px;
   aspect-ratio: 4 / 5;
-  border-radius: 12px;
+  border-radius: 14px;
   overflow: hidden;
   border: 1px solid var(--border-strong);
-  box-shadow: var(--shadow-sm);
+  box-shadow: var(--shadow-md);
   background: #000;
   transition: max-width 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .poster-page-canvas-wrap.is-expanded {
-  max-width: 320px;
+  max-width: 340px;
 }
 
 .poster-page-canvas-wrap canvas {
@@ -84,9 +83,9 @@
   inset: auto 0 0 0;
   z-index: 46;
   display: grid;
-  grid-template-columns: 1.2fr 1fr;
-  gap: 10px;
-  padding: 10px 14px calc(10px + env(safe-area-inset-bottom));
+  grid-template-columns: auto 1.2fr 1fr;
+  gap: 8px;
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
   background: var(--bg-surface);
   border-top: 1px solid var(--border-strong);
   box-shadow: 0 -6px 24px rgba(0, 0, 0, 0.25);
@@ -94,6 +93,8 @@
 
 .poster-page-bottom-bar .btn {
   min-height: 46px;
+  padding: 8px 10px;
+  font-size: 0.84rem;
   border-radius: 14px;
 }
 
