@@ -79,7 +79,7 @@ export const POSTER_TEMPLATES = {
   }
 };
 
-const FONT_FAMILIES = [
+export const FONT_FAMILIES = [
   { id: 'serif', label: 'पारंपरिक देवनागरी (Tiro)', stack: '"Tiro Devanagari Hindi", "Noto Sans Devanagari", serif' },
   { id: 'sans', label: 'आधुनिक देवनागरी (Noto Sans)', stack: '"Noto Sans Devanagari", "Plus Jakarta Sans", sans-serif' },
   { id: 'modern', label: 'जियोमेट्रिक (Jakarta + Noto)', stack: '"Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif' }
@@ -275,7 +275,7 @@ export function renderPosterCanvas(canvas, state) {
     cursorY += 54;
   }
 
-  // 6. Row 1: Main Title (कार्तिक • तिथि २७)
+  // 6. Row 1: Main Title
   ctx.fillStyle = state.titleColor;
   const titleSize = Math.round(68 * scale);
   ctx.font = `${weight} ${titleSize}px ${stack}`;
@@ -384,18 +384,229 @@ export function renderPosterCanvas(canvas, state) {
   }
 }
 
-function canvasToPngBlob(canvas) {
+export function canvasToPngBlob(canvas) {
   return new Promise((resolve) => canvas.toBlob(resolve, 'image/png', 0.96));
 }
 
 /**
- * Open the Interactive WhatsApp Poster Studio Modal immediately
+ * Shared HTML generator for all Poster customization controls
+ */
+export function renderPosterControls(state) {
+  return `
+    <!-- 1. Template Theme Presets -->
+    <div class="poster-group">
+      <div class="poster-group-title">१. पोस्टर टेम्पलेट थीम</div>
+      <div class="chip-row" id="posterTemplateChips">
+        ${Object.values(POSTER_TEMPLATES)
+          .map(
+            (t) =>
+              `<button type="button" class="chip ${state.templateId === t.id ? 'active' : ''}" data-tpl="${t.id}">${escapeHtml(t.label)}</button>`
+          )
+          .join('')}
+      </div>
+
+      <div class="poster-color-grid">
+        <label class="poster-color-item">
+          <input type="color" data-color-key="bgTop" value="${escapeHtml(state.bgTop)}">
+          <span>पृष्ठभूमि १</span>
+        </label>
+        <label class="poster-color-item">
+          <input type="color" data-color-key="bgMid" value="${escapeHtml(state.bgMid)}">
+          <span>पृष्ठभूमि २</span>
+        </label>
+        <label class="poster-color-item">
+          <input type="color" data-color-key="accentColor" value="${escapeHtml(state.accentColor)}">
+          <span>मुख्य रंग</span>
+        </label>
+        <label class="poster-color-item">
+          <input type="color" data-color-key="titleColor" value="${escapeHtml(state.titleColor)}">
+          <span>टेक्स्ट रंग</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 2. Typography & Font Styles -->
+    <div class="poster-group">
+      <div class="poster-group-title">२. फ़ॉन्ट स्टाइल व आकार</div>
+      <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px;">
+        <select id="posterFontSelect" class="select-input" style="padding:8px 10px; font-size:0.86rem;">
+          ${FONT_FAMILIES.map(
+            (f) => `<option value="${f.id}" ${state.fontStyle === f.id ? 'selected' : ''}>${escapeHtml(f.label)}</option>`
+          ).join('')}
+        </select>
+        <select id="posterWeightSelect" class="select-input" style="padding:8px 10px; font-size:0.86rem;">
+          <option value="500" ${state.fontWeight === '500' ? 'selected' : ''}>सामान्य (Medium)</option>
+          <option value="700" ${state.fontWeight === '700' ? 'selected' : ''}>बोल्ड (Bold)</option>
+          <option value="800" ${state.fontWeight === '800' ? 'selected' : ''}>अति बोल्ड (Heavy)</option>
+        </select>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+        <span style="font-size:0.82rem; font-weight:700; color:var(--text-secondary);">फ़ॉन्ट साइज़: <strong id="posterScaleVal">${state.fontScale}%</strong></span>
+        <input type="range" id="posterScaleRange" min="80" max="122" value="${state.fontScale}" style="flex:1; accent-color:var(--accent);">
+        <label class="poster-switch" style="font-size:0.8rem;">
+          <input type="checkbox" data-toggle-key="showBorderFrame" ${state.showBorderFrame ? 'checked' : ''}>
+          <span>बॉर्डर</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- 3. Toggle & Edit Every Field -->
+    <div class="poster-group">
+      <div class="poster-group-title">३. सभी फ़ील्ड संपादित करें (चालू / बंद)</div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showInvocation" ${state.showInvocation ? 'checked' : ''}>
+            <span>मंगल वाक्य (शीर्ष)</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="invocationText" value="${escapeHtml(state.invocationText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showLocation" ${state.showLocation ? 'checked' : ''}>
+            <span>शहर / स्थान</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="locationText" value="${escapeHtml(state.locationText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <span style="font-size:0.84rem; font-weight:700;">मुख्य शीर्षक (पंक्ति १)</span>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.92rem;" data-text-key="titleText" value="${escapeHtml(state.titleText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showSamvatRow" ${state.showSamvatRow ? 'checked' : ''}>
+            <span>विक्रम व कलियुग संवत (पंक्ति २)</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="samvatText" value="${escapeHtml(state.samvatText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showDateRow" ${state.showDateRow ? 'checked' : ''}>
+            <span>अंग्रेजी दिनांक व वार</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="dateText" value="${escapeHtml(state.dateText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showAstroGrid" ${state.showAstroGrid ? 'checked' : ''}>
+            <span>सूर्योदय, चंद्रमा, अभिजित व राहुकाल बॉक्स</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showHighlightBox" ${state.showHighlightBox ? 'checked' : ''}>
+            <span>पर्व / विशेष संदेश बॉक्स</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.86rem;" data-text-key="highlightTitle" value="${escapeHtml(state.highlightTitle)}">
+        <textarea class="textarea-input" style="min-height:64px; font-size:0.88rem;" data-text-key="highlightBody">${escapeHtml(state.highlightBody)}</textarea>
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showWatermark" ${state.showWatermark ? 'checked' : ''}>
+            <span>नीचे का वॉटरमार्क (Watermark)</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="watermarkText" value="${escapeHtml(state.watermarkText)}">
+      </div>
+    </div>
+  `;
+}
+
+export function bindPosterControlEvents(controlsEl, state, { onStateChange, onTemplateChange }) {
+  controlsEl.querySelectorAll('[data-tpl]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const tpl = POSTER_TEMPLATES[btn.dataset.tpl];
+      if (!tpl) return;
+      state.templateId = tpl.id;
+      state.bgTop = tpl.bgTop;
+      state.bgMid = tpl.bgMid;
+      state.bgBot = tpl.bgBot;
+      state.accentColor = tpl.accent;
+      state.titleColor = tpl.textMain;
+      state.samvatColor = tpl.secondary;
+      state.subTextColor = tpl.textSub;
+      if (onTemplateChange) onTemplateChange();
+    });
+  });
+
+  controlsEl.querySelectorAll('[data-color-key]').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      state[inp.dataset.colorKey] = e.target.value;
+      onStateChange();
+    });
+  });
+
+  controlsEl.querySelector('#posterFontSelect')?.addEventListener('change', (e) => {
+    state.fontStyle = e.target.value;
+    onStateChange();
+  });
+
+  controlsEl.querySelector('#posterWeightSelect')?.addEventListener('change', (e) => {
+    state.fontWeight = e.target.value;
+    onStateChange();
+  });
+
+  const scaleVal = controlsEl.querySelector('#posterScaleVal');
+  controlsEl.querySelector('#posterScaleRange')?.addEventListener('input', (e) => {
+    state.fontScale = Number(e.target.value);
+    if (scaleVal) scaleVal.textContent = `${state.fontScale}%`;
+    onStateChange();
+  });
+
+  controlsEl.querySelectorAll('[data-toggle-key]').forEach((chk) => {
+    chk.addEventListener('change', (e) => {
+      state[chk.dataset.toggleKey] = e.target.checked;
+      onStateChange();
+    });
+  });
+
+  controlsEl.querySelectorAll('[data-text-key]').forEach((inp) => {
+    inp.addEventListener('input', (e) => {
+      state[inp.dataset.textKey] = e.target.value;
+      onStateChange();
+    });
+  });
+}
+
+/**
+ * Open Poster Studio:
+ * - On Android / Mobile (<= 900px): opens dedicated full-page #/poster route with Back button & smooth page scroll
+ * - On Desktop (> 900px): opens side-by-side #posterModal dialog
  */
 export function openPosterEditor(row, options = {}) {
+  if (!row) return;
+
+  if (window.innerWidth <= 900) {
+    const query = `date=${encodeURIComponent(row.isoDate)}${options.focusFestival ? '&fest=1' : ''}`;
+    window.location.hash = `#/poster?${query}`;
+    return;
+  }
+
   const modal = document.getElementById('posterModal');
   const canvas = document.getElementById('posterPreviewCanvas');
   const controlsPane = document.getElementById('posterControlsPane');
-  if (!modal || !canvas || !controlsPane || !row) return;
+  if (!modal || !canvas || !controlsPane) return;
 
   let state = createDefaultPosterState(row, options);
 
@@ -407,212 +618,20 @@ export function openPosterEditor(row, options = {}) {
     }
   };
 
-  function renderControls() {
-    controlsPane.innerHTML = `
-      <!-- 1. Template Theme Presets -->
-      <div class="poster-group">
-        <div class="poster-group-title">१. पोस्टर टेम्पलेट थीम</div>
-        <div class="chip-row" id="posterTemplateChips">
-          ${Object.values(POSTER_TEMPLATES)
-            .map(
-              (t) =>
-                `<button type="button" class="chip ${state.templateId === t.id ? 'active' : ''}" data-tpl="${t.id}">${escapeHtml(t.label)}</button>`
-            )
-            .join('')}
-        </div>
-
-        <div class="poster-color-grid">
-          <label class="poster-color-item">
-            <input type="color" data-color-key="bgTop" value="${escapeHtml(state.bgTop)}">
-            <span>पृष्ठभूमि १</span>
-          </label>
-          <label class="poster-color-item">
-            <input type="color" data-color-key="bgMid" value="${escapeHtml(state.bgMid)}">
-            <span>पृष्ठभूमि २</span>
-          </label>
-          <label class="poster-color-item">
-            <input type="color" data-color-key="accentColor" value="${escapeHtml(state.accentColor)}">
-            <span>मुख्य रंग</span>
-          </label>
-          <label class="poster-color-item">
-            <input type="color" data-color-key="titleColor" value="${escapeHtml(state.titleColor)}">
-            <span>टेक्स्ट रंग</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- 2. Typography & Font Styles -->
-      <div class="poster-group">
-        <div class="poster-group-title">२. फ़ॉन्ट स्टाइल व आकार</div>
-        <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px;">
-          <select id="posterFontSelect" class="select-input" style="padding:8px 10px; font-size:0.86rem;">
-            ${FONT_FAMILIES.map(
-              (f) => `<option value="${f.id}" ${state.fontStyle === f.id ? 'selected' : ''}>${escapeHtml(f.label)}</option>`
-            ).join('')}
-          </select>
-          <select id="posterWeightSelect" class="select-input" style="padding:8px 10px; font-size:0.86rem;">
-            <option value="500" ${state.fontWeight === '500' ? 'selected' : ''}>सामान्य (Medium)</option>
-            <option value="700" ${state.fontWeight === '700' ? 'selected' : ''}>बोल्ड (Bold)</option>
-            <option value="800" ${state.fontWeight === '800' ? 'selected' : ''}>अति बोल्ड (Heavy)</option>
-          </select>
-        </div>
-
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
-          <span style="font-size:0.82rem; font-weight:700; color:var(--text-secondary);">फ़ॉन्ट साइज़: <strong id="posterScaleVal">${state.fontScale}%</strong></span>
-          <input type="range" id="posterScaleRange" min="80" max="122" value="${state.fontScale}" style="flex:1; accent-color:var(--accent);">
-          <label class="poster-switch" style="font-size:0.8rem;">
-            <input type="checkbox" data-toggle-key="showBorderFrame" ${state.showBorderFrame ? 'checked' : ''}>
-            <span>बॉर्डर</span>
-          </label>
-        </div>
-      </div>
-
-      <!-- 3. Toggle & Edit Every Field -->
-      <div class="poster-group">
-        <div class="poster-group-title">३. सभी फ़ील्ड संपादित करें (चालू / बंद)</div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showInvocation" ${state.showInvocation ? 'checked' : ''}>
-              <span>मंगल वाक्य (शीर्ष)</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="invocationText" value="${escapeHtml(state.invocationText)}">
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showLocation" ${state.showLocation ? 'checked' : ''}>
-              <span>शहर / स्थान</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="locationText" value="${escapeHtml(state.locationText)}">
-        </div>
-
-        <div class="poster-field-row">
-          <span style="font-size:0.84rem; font-weight:700;">मुख्य शीर्षक (पंक्ति १)</span>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.92rem;" data-text-key="titleText" value="${escapeHtml(state.titleText)}">
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showSamvatRow" ${state.showSamvatRow ? 'checked' : ''}>
-              <span>विक्रम व कलियुग संवत (पंक्ति २)</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="samvatText" value="${escapeHtml(state.samvatText)}">
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showDateRow" ${state.showDateRow ? 'checked' : ''}>
-              <span>अंग्रेजी दिनांक व वार</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="dateText" value="${escapeHtml(state.dateText)}">
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showAstroGrid" ${state.showAstroGrid ? 'checked' : ''}>
-              <span>सूर्योदय, चंद्रमा, अभिजित व राहुकाल बॉक्स</span>
-            </label>
-          </div>
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showHighlightBox" ${state.showHighlightBox ? 'checked' : ''}>
-              <span>पर्व / विशेष संदेश बॉक्स</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.86rem;" data-text-key="highlightTitle" value="${escapeHtml(state.highlightTitle)}">
-          <textarea class="textarea-input" style="min-height:64px; font-size:0.88rem;" data-text-key="highlightBody">${escapeHtml(state.highlightBody)}</textarea>
-        </div>
-
-        <div class="poster-field-row">
-          <div class="poster-toggle-head">
-            <label class="poster-switch">
-              <input type="checkbox" data-toggle-key="showWatermark" ${state.showWatermark ? 'checked' : ''}>
-              <span>नीचे का वॉटरमार्क (Watermark)</span>
-            </label>
-          </div>
-          <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="watermarkText" value="${escapeHtml(state.watermarkText)}">
-        </div>
-      </div>
-    `;
-
-    // Bind Template presets
-    controlsPane.querySelectorAll('[data-tpl]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const tpl = POSTER_TEMPLATES[btn.dataset.tpl];
-        if (!tpl) return;
-        state.templateId = tpl.id;
-        state.bgTop = tpl.bgTop;
-        state.bgMid = tpl.bgMid;
-        state.bgBot = tpl.bgBot;
-        state.accentColor = tpl.accent;
-        state.titleColor = tpl.textMain;
-        state.samvatColor = tpl.secondary;
-        state.subTextColor = tpl.textSub;
+  const renderControls = () => {
+    controlsPane.innerHTML = renderPosterControls(state);
+    bindPosterControlEvents(controlsPane, state, {
+      onStateChange: redraw,
+      onTemplateChange: () => {
         renderControls();
         redraw();
-      });
+      }
     });
-
-    // Bind Color pickers
-    controlsPane.querySelectorAll('[data-color-key]').forEach((inp) => {
-      inp.addEventListener('input', (e) => {
-        state[inp.dataset.colorKey] = e.target.value;
-        redraw();
-      });
-    });
-
-    // Bind Typography
-    controlsPane.querySelector('#posterFontSelect')?.addEventListener('change', (e) => {
-      state.fontStyle = e.target.value;
-      redraw();
-    });
-
-    controlsPane.querySelector('#posterWeightSelect')?.addEventListener('change', (e) => {
-      state.fontWeight = e.target.value;
-      redraw();
-    });
-
-    const scaleVal = controlsPane.querySelector('#posterScaleVal');
-    controlsPane.querySelector('#posterScaleRange')?.addEventListener('input', (e) => {
-      state.fontScale = Number(e.target.value);
-      if (scaleVal) scaleVal.textContent = `${state.fontScale}%`;
-      redraw();
-    });
-
-    // Bind Toggles
-    controlsPane.querySelectorAll('[data-toggle-key]').forEach((chk) => {
-      chk.addEventListener('change', (e) => {
-        state[chk.dataset.toggleKey] = e.target.checked;
-        redraw();
-      });
-    });
-
-    // Bind Text Inputs
-    controlsPane.querySelectorAll('[data-text-key]').forEach((inp) => {
-      inp.addEventListener('input', (e) => {
-        state[inp.dataset.textKey] = e.target.value;
-        redraw();
-      });
-    });
-  }
+  };
 
   renderControls();
   redraw();
 
-  // Reset button
   const resetBtn = document.getElementById('posterResetBtn');
   if (resetBtn) {
     resetBtn.onclick = () => {
@@ -623,7 +642,6 @@ export function openPosterEditor(row, options = {}) {
     };
   }
 
-  // Download PNG button
   const downloadBtn = document.getElementById('posterDownloadBtn');
   if (downloadBtn) {
     downloadBtn.onclick = async () => {
@@ -641,7 +659,6 @@ export function openPosterEditor(row, options = {}) {
     };
   }
 
-  // Share to WhatsApp button
   const shareBtn = document.getElementById('posterShareBtn');
   if (shareBtn) {
     shareBtn.onclick = async () => {
@@ -660,7 +677,6 @@ export function openPosterEditor(row, options = {}) {
           return;
         }
 
-        // Fallback download on desktop browsers without File Share
         downloadBtn?.click();
       } catch (err) {
         if (err?.name !== 'AbortError') {
@@ -679,7 +695,6 @@ export function openPosterEditor(row, options = {}) {
   refreshIcons(modal);
   if (!modal.open) modal.showModal();
 
-  // Re-render once web fonts finish loading so Devanagari glyphs stay razor-sharp
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => {
       if (modal.open) redraw();

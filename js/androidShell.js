@@ -7,8 +7,6 @@ const DIALOG_IDS = ['dayModal', 'festivalModal', 'posterModal', 'cmdModal', 'and
 
 /**
  * 1. Android Hardware Back Button / Edge-Swipe Gesture Integration
- * Tracks programmatic history.back() calls so switching directly from one modal
- * (e.g., dayModal or festivalModal) to posterModal never accidentally closes posterModal.
  */
 function setupAndroidBackNavigation() {
   const pushedStack = [];
@@ -64,6 +62,7 @@ function setupAndroidBackNavigation() {
 
 /**
  * 2. Native Drag-to-Dismiss Gesture for Android Bottom Sheets
+ * Only triggers when dragging the top handle/header so inner content & form inputs scroll freely.
  */
 function setupSheetDragToDismiss() {
   const attachDrag = (dialogId, sheetSelector) => {
@@ -79,7 +78,9 @@ function setupSheetDragToDismiss() {
       'touchstart',
       (e) => {
         if (window.innerWidth > 900) return;
-        if (sheet.scrollTop > 4) return;
+        if (e.target.closest('input, textarea, select, button, a')) return;
+        const innerScroll = sheet.querySelector('.poster-workspace, .cmd-results');
+        if (sheet.scrollTop > 4 || (innerScroll && innerScroll.scrollTop > 4)) return;
         startY = e.touches[0].clientY;
         currentY = startY;
         dragging = true;
@@ -166,63 +167,7 @@ function setupTouchFeedback() {
 }
 
 /**
- * 4. Mobile Poster Studio Tabbed Switcher (Preview vs Edit)
- */
-function setupMobilePosterTabs() {
-  const posterModal = document.getElementById('posterModal');
-  const posterSheet = posterModal?.querySelector('.poster-sheet');
-  const workspace = document.getElementById('posterWorkspace');
-  if (!posterModal || !posterSheet || !workspace) return;
-
-  const ensureTabs = () => {
-    if (posterSheet.querySelector('.poster-mobile-tabs')) return;
-
-    const tabBar = document.createElement('div');
-    tabBar.className = 'poster-mobile-tabs';
-    tabBar.innerHTML = `
-      <button type="button" class="poster-mobile-tab-btn active" data-poster-tab="preview">
-        <i data-lucide="eye"></i> लाइव प्रीव्यू
-      </button>
-      <button type="button" class="poster-mobile-tab-btn" data-poster-tab="edit">
-        <i data-lucide="sliders"></i> संपादित करें
-      </button>
-    `;
-
-    posterSheet.insertBefore(tabBar, workspace);
-    refreshIcons(tabBar);
-
-    const previewPane = workspace.querySelector('.poster-preview-pane');
-    const controlsPane = workspace.querySelector('.poster-controls-pane');
-
-    const setTab = (mode) => {
-      tabBar.querySelectorAll('.poster-mobile-tab-btn').forEach((b) => {
-        b.classList.toggle('active', b.dataset.posterTab === mode);
-      });
-      if (mode === 'preview') {
-        previewPane?.classList.remove('is-mobile-hidden');
-        controlsPane?.classList.add('is-mobile-hidden');
-      } else {
-        previewPane?.classList.add('is-mobile-hidden');
-        controlsPane?.classList.remove('is-mobile-hidden');
-      }
-    };
-
-    tabBar.querySelectorAll('.poster-mobile-tab-btn').forEach((btn) => {
-      btn.addEventListener('click', () => setTab(btn.dataset.posterTab));
-    });
-
-    const obs = new MutationObserver(() => {
-      if (posterModal.open) setTab('preview');
-    });
-    obs.observe(posterModal, { attributes: true, attributeFilter: ['open'] });
-    setTab('preview');
-  };
-
-  ensureTabs();
-}
-
-/**
- * 5. Android Quick Control Bottom Sheet (Tapped from Top-Left App Icon on Mobile)
+ * 4. Android Quick Control Bottom Sheet (Tapped from Top-Left App Icon on Mobile)
  */
 function setupAndroidQuickDrawer() {
   const trigger = document.getElementById('mobileDrawerBtn');
@@ -263,7 +208,6 @@ function setupAndroidQuickDrawer() {
             : ''
         }
 
-        <!-- Quick City Selector -->
         <div class="detail-kv stack-sm" style="gap:6px;">
           <label class="detail-kv-label" for="drawerCitySelect">सूर्योदय व चौघड़िया शहर</label>
           <select id="drawerCitySelect" class="select-input">
@@ -272,7 +216,6 @@ function setupAndroidQuickDrawer() {
           </select>
         </div>
 
-        <!-- Quick Theme Switcher -->
         <div class="detail-kv stack-sm" style="gap:8px;">
           <span class="detail-kv-label">ऐप थीम</span>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
@@ -282,7 +225,6 @@ function setupAndroidQuickDrawer() {
           </div>
         </div>
 
-        <!-- Quick Language & Numerals -->
         <div class="detail-kv stack-sm" style="gap:8px;">
           <span class="detail-kv-label">भाषा एवं अंक प्रणाली</span>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
@@ -347,7 +289,6 @@ function initAndroidShell() {
   setupAndroidBackNavigation();
   setupSheetDragToDismiss();
   setupTouchFeedback();
-  setupMobilePosterTabs();
   setupAndroidQuickDrawer();
 }
 

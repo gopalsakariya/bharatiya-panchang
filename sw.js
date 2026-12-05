@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'panchang-pro-v8';
-const DATA_CACHE = 'panchang-data-v8';
+const CACHE_VERSION = 'panchang-pro-v9';
+const DATA_CACHE = 'panchang-data-v9';
 
 const APP_SHELL = [
   './',
@@ -25,7 +25,8 @@ const APP_SHELL = [
   './js/views/calendar.js',
   './js/views/festivals.js',
   './js/views/tools.js',
-  './js/views/settings.js'
+  './js/views/settings.js',
+  './js/views/poster.js'
 ];
 
 self.addEventListener('install', (event) => {

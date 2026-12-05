@@ -23,13 +23,15 @@ import { renderCalendar } from './views/calendar.js';
 import { renderFestivals } from './views/festivals.js';
 import { renderTools } from './views/tools.js';
 import { renderSettings } from './views/settings.js';
+import { renderPoster } from './views/poster.js';
 
 const VIEW_MAP = {
   today: renderToday,
   calendar: renderCalendar,
   festivals: renderFestivals,
   tools: renderTools,
-  settings: renderSettings
+  settings: renderSettings,
+  poster: renderPoster
 };
 
 let activeRouteId = 'calendar';
@@ -70,6 +72,7 @@ export function renderCurrentRoute() {
   activeRouteId = route;
   const targetDate = params.get('date') || '';
 
+  document.body.classList.toggle('is-poster-page', activeRouteId === 'poster');
   applyLanguageLabels();
 
   const main = document.getElementById('appMain');
@@ -93,7 +96,7 @@ export function renderCurrentRoute() {
   const d = store.useDevanagariDigits;
   const targetRow = targetDate ? store.byDate.get(targetDate) : null;
   const todayRow = store.getTodayRow();
-  const displayRow = activeRouteId === 'today' && targetRow ? targetRow : todayRow;
+  const displayRow = (activeRouteId === 'today' || activeRouteId === 'poster') && targetRow ? targetRow : todayRow;
 
   if (displayRow) {
     if (titleEl) {
@@ -127,7 +130,7 @@ export function renderCurrentRoute() {
     if (store.rows.length === 0) return;
 
     const renderer = VIEW_MAP[activeRouteId];
-    renderer(main, { openDayModal, openFestivalModal, navigate, targetDate });
+    renderer(main, { openDayModal, openFestivalModal, navigate, targetDate, params });
     refreshIcons(main);
   };
 
@@ -149,7 +152,6 @@ function findAllOccurrencesForFestival(row) {
     .map((t) => t.trim())
     .filter(Boolean);
 
-  // Extract meaningful Hindi/English festival keywords (ignoring historical date numbers like 1949)
   const keywords = (row.noteItems || [])
     .map((item) =>
       item
@@ -164,13 +166,11 @@ function findAllOccurrencesForFestival(row) {
   const matches = store.rows.filter((r) => {
     if (r.id === row.id) return true;
 
-    // 1. Match by festival name across years
     if (r.hasFestival && keywords.length > 0) {
       const hay = r.combinedNotes.toLowerCase();
       if (keywords.some((kw) => hay.includes(kw))) return true;
     }
 
-    // 2. Match by same Hindu Month + Tithi across Vikram Samvat years
     const rBaseMonth = String(r.monthHi || '').replace(/^अधिक\s*/u, '').trim();
     const rTithis = String(r.tithi || '')
       .split(',')
@@ -184,7 +184,7 @@ function findAllOccurrencesForFestival(row) {
 }
 
 /**
- * Dedicated Festival Information Popup (shows festival details + all Tithis & Years below)
+ * Dedicated Festival Information Popup
  */
 export function openFestivalModal(row) {
   if (!row) return;
@@ -326,7 +326,6 @@ export function openFestivalModal(row) {
     </button>
   `;
 
-  // Clicking any occurrence switches the festival modal to that year/tithi
   bodyEl.querySelectorAll('[data-occ-row-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetOcc = store.rows[Number(btn.dataset.occRowId)];
@@ -414,7 +413,7 @@ export function openDayModal(row) {
          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
            <span style="font-weight:700; color:var(--festival);">पर्व / विशेष विवरण</span>
            <button type="button" class="btn btn-sm btn-soft" id="modalOpenFestPopupBtn" style="padding:3px 10px; font-size:0.75rem;">
-             सभी संवत तिथियाँ देखें →
+             सभी संवत तिथियाँ →
            </button>
          </div>
          <ul>${row.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
