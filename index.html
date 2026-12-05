@@ -81,15 +81,15 @@
 
     <!-- Main Workspace Column -->
     <div class="workspace">
-      <!-- Sticky Translucent Top Header -->
+      <!-- Sticky Translucent Top Header (Uniform 2-Row Tithi & Samvat Display) -->
       <header class="topbar">
         <div class="topbar-left">
           <div class="mobile-brand-dot">
-            <img src="./assets/icons/icon.svg" alt="भारतीय पंचांग" width="28" height="28">
+            <img src="./assets/icons/icon.svg" alt="भारतीय पंचांग" width="30" height="30">
           </div>
-          <div>
-            <h1 class="topbar-title" id="topBarTitle">मासिक पंचांग</h1>
-            <p class="topbar-subtitle" id="topBarSubtitle">विक्रम संवत • सनातन कालगणना</p>
+          <div class="topbar-panchang-box">
+            <h1 class="topbar-title" id="topBarTitle">भारतीय पंचांग</h1>
+            <p class="topbar-subtitle" id="topBarSubtitle">विक्रम संवत • कलियुग वर्ष</p>
           </div>
         </div>
 
@@ -152,6 +152,7 @@
         <div class="dialog-header-main">
           <span class="badge badge-accent" id="modalMonthBadge">माह</span>
           <h2 class="dialog-title" id="modalHeaderTitle">तिथि</h2>
+          <p class="dialog-samvat-line" id="modalSamvatLine">विक्रम संवत • कलियुग वर्ष</p>
           <p class="dialog-sub" id="modalHeaderSub">दिनांक</p>
         </div>
         <div class="dialog-header-actions">
@@ -166,6 +167,73 @@
       </div>
       <div class="dialog-body" id="modalBody"></div>
       <div class="dialog-actions" id="modalActions"></div>
+    </div>
+  </dialog>
+
+  <!-- Dedicated Festival Information Popup -->
+  <dialog class="detail-dialog" id="festivalModal" aria-labelledby="festModalTitle">
+    <div class="dialog-sheet">
+      <div class="dialog-handle" aria-hidden="true"></div>
+      <div class="dialog-header">
+        <div class="dialog-header-main">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; align-items:center;" id="festModalBadges"></div>
+          <h2 class="dialog-title" id="festModalTitle">पर्व विवरण</h2>
+          <p class="dialog-sub" id="festModalSub">दिनांक</p>
+        </div>
+        <div class="dialog-header-actions">
+          <button type="button" class="btn btn-soft btn-sm" id="festModalDayBtn">
+            <i data-lucide="calendar-days"></i>
+            <span>तिथि विवरण</span>
+          </button>
+          <button type="button" class="icon-btn" id="festModalCloseBtn" aria-label="बंद करें">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+      <div class="dialog-body" id="festModalBody"></div>
+      <div class="dialog-actions" id="festModalActions"></div>
+    </div>
+  </dialog>
+
+  <!-- Interactive WhatsApp Poster Studio Modal -->
+  <dialog class="poster-dialog" id="posterModal" aria-labelledby="posterModalTitle">
+    <div class="poster-sheet">
+      <div class="poster-header">
+        <div>
+          <h2 class="section-title" id="posterModalTitle" style="font-size:1.15rem;">
+            <i data-lucide="image"></i> WhatsApp पंचांग पोस्टर स्टूडियो
+          </h2>
+          <p style="font-size:0.78rem; color:var(--text-secondary);">टेम्पलेट थीम, टेक्स्ट, फ़ॉन्ट, रंग और वॉटरमार्क संपादित करें</p>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <button type="button" class="btn btn-sm" id="posterResetBtn" title="डिफ़ॉल्ट रीसेट करें">
+            <i data-lucide="rotate-ccw"></i> रीसेट
+          </button>
+          <button type="button" class="icon-btn" id="posterCloseBtn" aria-label="बंद करें">
+            <i data-lucide="x"></i>
+          </button>
+        </div>
+      </div>
+
+      <div class="poster-workspace" id="posterWorkspace">
+        <!-- Live High-Res Canvas Preview -->
+        <div class="poster-preview-pane">
+          <div class="poster-canvas-frame">
+            <canvas id="posterPreviewCanvas" width="1080" height="1350"></canvas>
+          </div>
+          <div class="poster-export-bar">
+            <button type="button" class="btn btn-primary" id="posterShareBtn">
+              <i data-lucide="share-2"></i> WhatsApp / शेयर करें
+            </button>
+            <button type="button" class="btn" id="posterDownloadBtn">
+              <i data-lucide="download"></i> PNG डाउनलोड
+            </button>
+          </div>
+        </div>
+
+        <!-- Toggleable Full Customization Controls -->
+        <div class="poster-controls-pane" id="posterControlsPane"></div>
+      </div>
     </div>
   </dialog>
 

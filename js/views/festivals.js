@@ -67,7 +67,7 @@ function downloadBulkICS(rows, label = 'festivals') {
   showToast(`${rows.length} पर्व .ICS कैलेंडर फाइल में एक्सपोर्ट हुए!`);
 }
 
-export function renderFestivals(container, { openDayModal }) {
+export function renderFestivals(container, { openDayModal, openFestivalModal }) {
   const d = store.useDevanagariDigits;
 
   const monthOptions = store.months
@@ -228,7 +228,12 @@ export function renderFestivals(container, { openDayModal }) {
     listEl.querySelectorAll('[data-row-id]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const row = store.rows[Number(btn.dataset.rowId)];
-        if (row) openDayModal(row);
+        if (!row) return;
+        if (row.hasFestival && openFestivalModal) {
+          openFestivalModal(row);
+        } else {
+          openDayModal(row);
+        }
       });
     });
   }

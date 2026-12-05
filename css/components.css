@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UI COMPONENTS — Bharatiya Panchang Pro v3.1
+   UI COMPONENTS — Bharatiya Panchang Pro v3.2
    ========================================================================== */
 
 /* --- BUTTONS & ICON BUTTONS --- */
@@ -280,16 +280,26 @@
   height: 14px;
 }
 
-.hero-tithi {
+/* Uniform font size for Row 1 (कार्तिक • तिथि २७) and Row 2 (विक्रम संवत २०८३ • कलियुग वर्ष ५१२८) */
+.hero-tithi,
+.hero-samvat-row {
   font-family: var(--font-display);
-  font-size: clamp(2rem, 5vw, 3.1rem);
+  font-size: clamp(1.45rem, 3.6vw, 2.25rem);
   font-weight: 700;
-  line-height: 1.15;
-  margin-bottom: 6px;
+  line-height: 1.22;
+}
+
+.hero-tithi {
+  margin-bottom: 4px;
+}
+
+.hero-samvat-row {
+  color: #ffd54f;
+  margin-bottom: 8px;
 }
 
 .hero-date {
-  font-size: 1.05rem;
+  font-size: 1.02rem;
   opacity: 0.92;
   font-weight: 500;
   margin-bottom: 16px;
@@ -297,7 +307,7 @@
 
 .hero-meta-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
   gap: 10px;
   margin-bottom: 16px;
 }
@@ -911,7 +921,6 @@
   background: var(--bg-elevated);
 }
 
-/* Passed festival item styling */
 .festival-item.is-past {
   opacity: 0.62;
   border-left-color: var(--border-strong);
@@ -921,10 +930,7 @@
   opacity: 0.92;
 }
 
-.festival-item.is-past .festival-title {
-  color: var(--text-secondary);
-}
-
+.festival-item.is-past .festival-title,
 .festival-item.is-past .festival-date-day {
   color: var(--text-secondary);
 }
@@ -1134,8 +1140,9 @@
 }
 
 .detail-dialog::backdrop,
+.poster-dialog::backdrop,
 .cmd-dialog::backdrop {
-  background: rgba(0, 0, 0, 0.68);
+  background: rgba(0, 0, 0, 0.72);
   backdrop-filter: blur(5px);
 }
 
@@ -1179,17 +1186,27 @@
   flex-shrink: 0;
 }
 
-.dialog-title {
+.dialog-title,
+.dialog-samvat-line {
   font-family: var(--font-display);
-  font-size: 1.65rem;
-  line-height: 1.2;
+  font-size: 1.35rem;
+  font-weight: 700;
+  line-height: 1.25;
+}
+
+.dialog-title {
   margin-top: 6px;
+}
+
+.dialog-samvat-line {
+  color: var(--accent);
+  margin-top: 2px;
 }
 
 .dialog-sub {
   font-size: 0.9rem;
   color: var(--text-secondary);
-  margin-top: 2px;
+  margin-top: 4px;
 }
 
 .dialog-body {
@@ -1253,6 +1270,189 @@
 
 .dialog-actions .btn {
   flex: 1 1 135px;
+}
+
+/* --- INTERACTIVE WHATSAPP POSTER STUDIO --- */
+.poster-dialog {
+  margin: auto;
+  padding: 0;
+  border: none;
+  background: transparent;
+  width: calc(100% - 20px);
+  max-width: 1020px;
+  color: var(--text-primary);
+}
+
+.poster-sheet {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  max-height: 92dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: sheetIn 200ms var(--ease-out);
+}
+
+.poster-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 20px;
+  border-bottom: 1px solid var(--border-subtle);
+  background: var(--bg-surface);
+  flex-shrink: 0;
+}
+
+.poster-workspace {
+  display: grid;
+  grid-template-columns: minmax(290px, 0.95fr) minmax(320px, 1.15fr);
+  overflow-y: auto;
+  flex: 1;
+}
+
+.poster-preview-pane {
+  padding: 18px;
+  background: var(--bg-canvas);
+  border-right: 1px solid var(--border-subtle);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+}
+
+.poster-canvas-frame {
+  width: 100%;
+  max-width: 340px;
+  aspect-ratio: 4 / 5;
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow: var(--shadow-lg);
+  border: 1px solid var(--border-strong);
+  background: #000;
+}
+
+.poster-canvas-frame canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.poster-export-bar {
+  display: flex;
+  gap: 8px;
+  width: 100%;
+  max-width: 340px;
+}
+
+.poster-export-bar .btn {
+  flex: 1;
+}
+
+.poster-controls-pane {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  overflow-y: auto;
+}
+
+.poster-group {
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.poster-group-title {
+  font-size: 0.82rem;
+  font-weight: 800;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.poster-field-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.poster-field-row:first-of-type {
+  border-top: none;
+  padding-top: 0;
+}
+
+.poster-toggle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.poster-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.poster-switch input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.poster-color-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.poster-color-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.poster-color-item input[type="color"] {
+  width: 100%;
+  height: 32px;
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  background: transparent;
+  padding: 2px;
+  cursor: pointer;
+}
+
+@media (max-width: 820px) {
+  .poster-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .poster-preview-pane {
+    border-right: none;
+    border-bottom: 1px solid var(--border-subtle);
+  }
+
+  .poster-canvas-frame {
+    max-width: 260px;
+  }
 }
 
 @keyframes sheetIn {

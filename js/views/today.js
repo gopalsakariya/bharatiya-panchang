@@ -1,7 +1,7 @@
 import { store } from '../store.js';
 import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
 import { getDayAstronomy, formatTimeIST, formatRange } from '../astronomy.js';
-import { shareOrDownloadPanchangCard } from '../shareCard.js';
+import { openPosterEditor } from '../shareCard.js';
 import { speakDayPanchang, isSpeaking } from '../voice.js';
 import {
   escapeHtml,
@@ -22,10 +22,10 @@ let choghadiyaTab = 'day'; // 'day' | 'night'
 function getCountdownBadge(baseISO, targetISO, useDev) {
   const diff = daysBetweenISO(baseISO, targetISO);
   if (diff === null) return '';
-  if (diff === 0) return '<span class="badge badge-accent">इसी दिन</span>';
-  if (diff === 1) return '<span class="badge badge-festival">अगले दिन</span>';
-  if (diff > 1) return `<span class="badge">${formatDigits(diff, useDev)} दिन बाद</span>`;
-  return '';
+  if (diff < 0) return '<span class="badge badge-past">बीत चुका ✓</span>';
+  if (diff === 0) return '<span class="badge badge-accent">आज ही</span>';
+  if (diff === 1) return '<span class="badge badge-festival">कल</span>';
+  return `<span class="badge">${formatDigits(diff, useDev)} दिन शेष</span>`;
 }
 
 function getRelativeToTodayLabel(isoDate, useDev) {
@@ -46,11 +46,65 @@ function getQualityBadge(quality) {
 }
 
 /**
+ * Collect all combined details (sheet festivals + family tithis + personal note) for a row
+ */
+function getCombinedHighlightsForRow(row) {
+  if (!row) return [];
+  const items = [];
+  if (row.hasFestival) {
+    row.noteItems.forEach((n) => items.push({ kind: 'festival', text: n }));
+  }
+  const fam = personal.getFamilyEventsForRow(row);
+  fam.forEach((ev) => {
+    const meta = FAMILY_EVENT_TYPES[ev.type] || FAMILY_EVENT_TYPES.other;
+    items.push({ kind: 'family', text: `${ev.title} (${meta.label})` });
+  });
+  const pNote = personal.getNote(row.isoDate);
+  if (pNote) {
+    items.push({ kind: 'note', text: `नोट: ${pNote}` });
+  }
+  return items;
+}
+
+/**
+ * Find today's highlights (if any) AND the next upcoming date with any festival, note, or family event
+ */
+function getBannerHighlightCards(baseISO) {
+  const cards = [];
+  const todayRow = store.byDate.get(baseISO);
+  const todayItems = getCombinedHighlightsForRow(todayRow);
+
+  if (todayRow && todayItems.length > 0) {
+    cards.push({
+      kicker: todayRow.isoDate === store.todayISO ? 'आज के पर्व एवं विशेष नोट' : 'इस दिन के पर्व एवं नोट',
+      row: todayRow,
+      items: todayItems,
+      diffDays: 0
+    });
+  }
+
+  const nextRow = store.rows.find((r) => {
+    if (!r.isoDate || r.isoDate <= baseISO) return false;
+    return getCombinedHighlightsForRow(r).length > 0;
+  });
+
+  if (nextRow) {
+    cards.push({
+      kicker: 'अगला पर्व / विशेष विवरण',
+      row: nextRow,
+      items: getCombinedHighlightsForRow(nextRow),
+      diffDays: daysBetweenISO(baseISO, nextRow.isoDate)
+    });
+  }
+
+  return cards;
+}
+
+/**
  * Reusable Panchang Hero Banner — shared by both Today page and Month Calendar page
  */
 export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}) {
   const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
-  const familyMatches = personal.getFamilyEventsForRow(row);
   const isExactToday = row.isoDate === store.todayISO;
   const pillIcon = isExactToday ? 'sun' : 'calendar-days';
   const pillText = isExactToday
@@ -59,12 +113,42 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
     ? 'उपलब्ध प्रथम तिथि'
     : getRelativeToTodayLabel(row.isoDate, useDev);
 
-  const festPill = row.hasFestival
-    ? `<span class="hero-pill"><i data-lucide="sparkles"></i> ${escapeHtml(row.noteItems[0])}${row.noteItems.length > 1 ? ` +${formatDigits(row.noteItems.length - 1, useDev)}` : ''}</span>`
-    : '';
+  const highlightCards = getBannerHighlightCards(row.isoDate);
+  const highlightStripHtml = highlightCards.length
+    ? `
+      <div class="hero-highlight-strip">
+        ${highlightCards
+          .map((card) => {
+            const countdownLabel =
+              card.diffDays === 0
+                ? 'आज ही'
+                : card.diffDays === 1
+                ? 'कल • १ दिन शेष'
+                : `${formatDigits(card.diffDays, useDev)} दिन शेष`;
 
-  const familyPill = familyMatches.length
-    ? `<span class="hero-pill"><i data-lucide="heart"></i> ${escapeHtml(familyMatches[0].title)}</span>`
+            const listHtml = card.items
+              .map(
+                (it) =>
+                  `<li><span>•</span><span>${escapeHtml(it.text)}</span></li>`
+              )
+              .join('');
+
+            return `
+              <button type="button" class="hero-highlight-card" data-highlight-row-id="${card.row.id}" title="पूर्ण विवरण देखें">
+                <div class="hero-highlight-head">
+                  <span class="hero-highlight-kicker"><i data-lucide="sparkles"></i> ${escapeHtml(card.kicker)}</span>
+                  <span class="hero-countdown-pill">${escapeHtml(countdownLabel)}</span>
+                </div>
+                <ul class="hero-highlight-list">${listHtml}</ul>
+                <div class="hero-highlight-sub">
+                  ${escapeHtml(card.row.monthHi)} • तिथि ${escapeHtml(formatDigits(card.row.tithi, useDev))} • ${escapeHtml(formatGregorianFullHi(card.row.isoDate, card.row.weekday, useDev))}
+                </div>
+              </button>
+            `;
+          })
+          .join('')}
+      </div>
+    `
     : '';
 
   const middleBtn =
@@ -85,24 +169,15 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
           <span class="hero-pill"><i data-lucide="${pillIcon}"></i> ${escapeHtml(pillText)}</span>
           <span class="hero-pill"><i data-lucide="map-pin"></i> ${escapeHtml(store.location.name)}</span>
         </div>
-        <div style="display:flex; gap:8px; flex-wrap:wrap;">
-          ${festPill}
-          ${familyPill}
-        </div>
+        <span class="hero-pill" title="नया हिन्दू दिन प्रातः ४:१५ बजे से प्रारंभ होता है"><i data-lucide="sunrise"></i> नया दिन ४:१५ AM</span>
       </div>
 
+      <!-- Uniform 2-Row Tithi + Vikram Samvat & Kali Yuga Year -->
       <h2 class="hero-tithi">${escapeHtml(row.monthHi)} • तिथि ${escapeHtml(formatDigits(row.tithi, useDev))}</h2>
+      <div class="hero-samvat-row">विक्रम संवत ${escapeHtml(formatDigits(row.vikramYear, useDev))} • कलियुग वर्ष ${escapeHtml(formatDigits(row.kaliYuga, useDev))}</div>
       <p class="hero-date">${escapeHtml(formatGregorianFullHi(row.isoDate, row.weekday, useDev))}</p>
 
       <div class="hero-meta-grid">
-        <div class="hero-meta-box">
-          <div class="hero-meta-label">विक्रम संवत</div>
-          <div class="hero-meta-value">${escapeHtml(formatDigits(row.vikramYear, useDev))}</div>
-        </div>
-        <div class="hero-meta-box">
-          <div class="hero-meta-label">कलियुग वर्ष</div>
-          <div class="hero-meta-value">${escapeHtml(formatDigits(row.kaliYuga, useDev))}</div>
-        </div>
         <div class="hero-meta-box">
           <div class="hero-meta-label">ऋतु • चंद्रमा</div>
           <div class="hero-meta-value">${escapeHtml(row.ritu || '—')} • ${astro.moon.emoji} ${escapeHtml(formatDigits(astro.moon.illumination, useDev))}%</div>
@@ -111,7 +186,13 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
           <div class="hero-meta-label">सूर्योदय / सूर्यास्त</div>
           <div class="hero-meta-value">${escapeHtml(formatTimeIST(astro.sunrise, useDev))} / ${escapeHtml(formatTimeIST(astro.sunset, useDev))}</div>
         </div>
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">राहुकाल</div>
+          <div class="hero-meta-value">${escapeHtml(formatRange(astro.rahuKaal.start, astro.rahuKaal.end, useDev))}</div>
+        </div>
       </div>
+
+      ${highlightStripHtml}
 
       <div class="hero-actions no-print">
         <button type="button" class="btn" data-hero-action="details">
@@ -122,7 +203,7 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
           <i data-lucide="${speaking ? 'square' : 'volume-2'}"></i> ${speaking ? 'रोकें' : 'सुनें'}
         </button>
         <button type="button" class="btn" data-hero-action="card">
-          <i data-lucide="image"></i> WhatsApp कार्ड
+          <i data-lucide="image"></i> WhatsApp पोस्टर
         </button>
         <button type="button" class="btn" data-hero-action="share">
           <i data-lucide="share-2"></i> शेयर
@@ -132,9 +213,21 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
   `;
 }
 
-export function bindHeroBannerEvents(container, row, { openDayModal, navigate }) {
+export function bindHeroBannerEvents(container, row, { openDayModal, openFestivalModal, navigate }) {
   const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
   const familyMatches = personal.getFamilyEventsForRow(row);
+
+  container.querySelectorAll('[data-highlight-row-id]').forEach((card) => {
+    card.addEventListener('click', () => {
+      const targetRow = store.rows[Number(card.dataset.highlightRowId)];
+      if (!targetRow) return;
+      if (targetRow.hasFestival && openFestivalModal) {
+        openFestivalModal(targetRow);
+      } else {
+        openDayModal(targetRow);
+      }
+    });
+  });
 
   container.querySelector('[data-hero-action="details"]')?.addEventListener('click', () => {
     openDayModal(row);
@@ -174,7 +267,7 @@ export function bindHeroBannerEvents(container, row, { openDayModal, navigate })
   });
 
   container.querySelector('[data-hero-action="card"]')?.addEventListener('click', () => {
-    shareOrDownloadPanchangCard(row, {
+    openPosterEditor(row, {
       theme: store.theme,
       location: store.location,
       useDev: store.useDevanagariDigits,
@@ -205,7 +298,7 @@ function buildChoghadiyaSlotsHtml(slots, activeSlot, useDev) {
     .join('');
 }
 
-export function renderToday(container, { openDayModal, navigate, targetDate = '' }) {
+export function renderToday(container, { openDayModal, openFestivalModal, navigate, targetDate = '' }) {
   const d = store.useDevanagariDigits;
   const requestedRow = targetDate ? store.byDate.get(targetDate) : null;
   const activeRow = requestedRow || store.getTodayRow();
@@ -265,7 +358,7 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
     `
     : '';
 
-  // Live Active Choghadiya banner (shown when current time falls in this day)
+  // Live Active Choghadiya banner
   const liveChoghadiyaHtml = astro.activeChoghadiya
     ? `
       <div class="live-choghadiya-banner quality-${astro.activeChoghadiya.quality}">
@@ -306,7 +399,12 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
   const festBlockHtml = activeRow.hasFestival
     ? `
       <div class="dialog-notes-box">
-        <div style="font-weight:700; margin-bottom:8px; color:var(--festival);">इस दिन के पर्व एवं विशेष</div>
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+          <span style="font-weight:700; color:var(--festival);">इस दिन के पर्व एवं विशेष</span>
+          <button type="button" class="btn btn-sm btn-soft no-print" id="todayFestYearsBtn" style="padding:3px 10px; font-size:0.75rem;">
+            सभी संवत तिथियाँ →
+          </button>
+        </div>
         <ul>${activeRow.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
       </div>
     `
@@ -354,16 +452,16 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
           const dayNum = dt ? formatDigits(dt.getDate(), d) : '';
           const monShort = dt ? dt.toLocaleString('en-IN', { month: 'short' }) : '';
           return `
-            <button type="button" class="festival-item" data-iso="${escapeHtml(f.isoDate)}">
+            <button type="button" class="festival-item ${f.isPast ? 'is-past' : ''}" data-fest-iso="${escapeHtml(f.isoDate)}">
               <div class="festival-date-box">
                 <div class="festival-date-day">${escapeHtml(dayNum)}</div>
                 <div class="festival-date-mon">${escapeHtml(monShort)}</div>
               </div>
               <div class="festival-info">
                 <div class="festival-title">${escapeHtml(f.combinedNotes)}</div>
-                <div class="festival-meta">${escapeHtml(f.monthHi)} • तिथि ${escapeHtml(formatDigits(f.tithi, d))}</div>
+                <div class="festival-meta">${escapeHtml(f.monthHi)} • तिथि ${escapeHtml(formatDigits(f.tithi, d))} • संवत ${escapeHtml(formatDigits(f.vikramYear, d))}</div>
               </div>
-              <div>${getCountdownBadge(activeRow.isoDate, f.isoDate, d)}</div>
+              <div>${getCountdownBadge(store.todayISO, f.isoDate, d)}</div>
             </button>
           `;
         })
@@ -381,12 +479,15 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
           ${bookmarkedRows
             .map(
               (r) => `
-              <button type="button" class="festival-item" style="border-left-color:var(--warning);" data-iso="${escapeHtml(r.isoDate)}">
+              <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" style="border-left-color:var(--warning);" data-day-iso="${escapeHtml(r.isoDate)}">
                 <div class="festival-info">
                   <div class="festival-title">${escapeHtml(r.combinedNotes || `${r.monthHi} — तिथि ${formatDigits(r.tithi, d)}`)}</div>
                   <div class="festival-meta">${escapeHtml(formatGregorianFullHi(r.isoDate, r.weekday, d))}</div>
                 </div>
-                <span class="badge">${escapeHtml(formatGregorianShort(r.isoDate, d))}</span>
+                <div style="display:flex; gap:6px; align-items:center;">
+                  ${r.isPast ? '<span class="badge badge-past">बीत चुका ✓</span>' : ''}
+                  <span class="badge">${escapeHtml(formatGregorianShort(r.isoDate, d))}</span>
+                </div>
               </button>
             `
             )
@@ -510,7 +611,7 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
     </div>
   `;
 
-  bindHeroBannerEvents(container, activeRow, { openDayModal, navigate });
+  bindHeroBannerEvents(container, activeRow, { openDayModal, openFestivalModal, navigate });
 
   // Choghadiya Day / Night switcher
   container.querySelectorAll('[data-chog-tab]').forEach((btn) => {
@@ -521,6 +622,10 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
       const slots = choghadiyaTab === 'night' ? astro.nightChoghadiya : astro.dayChoghadiya;
       if (grid) grid.innerHTML = buildChoghadiyaSlotsHtml(slots, astro.activeChoghadiya, d);
     });
+  });
+
+  container.querySelector('#todayFestYearsBtn')?.addEventListener('click', () => {
+    if (openFestivalModal) openFestivalModal(activeRow);
   });
 
   container.querySelector('#changeCityBtn')?.addEventListener('click', () => navigate('settings'));
@@ -548,14 +653,14 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
   container.querySelector('#dayBookmarkBtn')?.addEventListener('click', () => {
     const added = store.toggleBookmark(activeRow.isoDate);
     showToast(added ? 'तारीख बुकमार्क की गई' : 'बुकमार्क हटाया गया');
-    renderToday(container, { openDayModal, navigate, targetDate });
+    renderToday(container, { openDayModal, openFestivalModal, navigate, targetDate });
     refreshIcons(container);
   });
 
   container.querySelector('#dayVratBtn')?.addEventListener('click', () => {
     const done = personal.toggleVrat(activeRow.isoDate);
     showToast(done ? 'व्रत रिकॉर्ड में जोड़ा गया' : 'व्रत रिकॉर्ड से हटाया गया');
-    renderToday(container, { openDayModal, navigate, targetDate });
+    renderToday(container, { openDayModal, openFestivalModal, navigate, targetDate });
     refreshIcons(container);
   });
 
@@ -563,13 +668,22 @@ export function renderToday(container, { openDayModal, navigate, targetDate = ''
     const val = container.querySelector('#todayPersonalNoteInput').value;
     personal.setNote(activeRow.isoDate, val);
     showToast(val.trim() ? 'निजी नोट सेव किया गया' : 'नोट हटाया गया');
+    renderToday(container, { openDayModal, openFestivalModal, navigate, targetDate });
+    refreshIcons(container);
   });
 
   container.querySelector('#viewAllFestivalsBtn')?.addEventListener('click', () => navigate('festivals'));
 
-  container.querySelectorAll('.festival-item[data-iso]').forEach((btn) => {
+  container.querySelectorAll('.festival-item[data-fest-iso]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      const row = store.byDate.get(btn.dataset.iso);
+      const row = store.byDate.get(btn.dataset.festIso);
+      if (row && openFestivalModal) openFestivalModal(row);
+    });
+  });
+
+  container.querySelectorAll('.festival-item[data-day-iso]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const row = store.byDate.get(btn.dataset.dayIso);
       if (row) openDayModal(row);
     });
   });

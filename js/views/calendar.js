@@ -15,7 +15,7 @@ import { buildHeroBannerHtml, bindHeroBannerEvents } from './today.js';
 let keyAbortController = null;
 let selectedRowId = null;
 
-export function renderCalendar(container, { openDayModal, navigate }) {
+export function renderCalendar(container, { openDayModal, openFestivalModal, navigate }) {
   const d = store.useDevanagariDigits;
   const monthObj = store.getMonth(store.selectedMonthIndex);
   const todayRow = store.getTodayRow();
@@ -113,7 +113,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
       <button
         type="button"
         class="${classes.join(' ')}"
-        data-row-id="${row.id}"
+        data-day-row-id="${row.id}"
         aria-label="${escapeHtml(`${row.monthHi} तिथि ${row.tithi}, ${gregShort}${row.isPast ? ' (बीत चुका)' : ''}${row.hasFestival ? ', ' + row.combinedNotes : ''}`)}"
       >
         ${pastMarkHtml}
@@ -136,6 +136,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
     }
   }
 
+  // Below-grid festivals list: clicking opens Dedicated Festival Information Popup
   const monthFestivals = monthObj.rows.filter((r) => r.hasFestival);
   const festivalsHtml = monthFestivals.length
     ? monthFestivals
@@ -149,7 +150,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
           else if (diff > 1) statusBadge = `<span class="badge">${formatDigits(diff, d)} दिन</span>`;
 
           return `
-            <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" data-row-id="${r.id}">
+            <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" data-fest-row-id="${r.id}">
               <div class="festival-date-box">
                 <div class="festival-date-day">${escapeHtml(formatDigits(r.tithi, d))}</div>
                 <div class="festival-date-mon">तिथि</div>
@@ -180,7 +181,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
             .map(({ row, ev }) => {
               const meta = FAMILY_EVENT_TYPES[ev.type] || FAMILY_EVENT_TYPES.other;
               return `
-                <button type="button" class="festival-item ${row.isPast ? 'is-past' : ''}" style="border-left-color:var(--secondary);" data-row-id="${row.id}">
+                <button type="button" class="festival-item ${row.isPast ? 'is-past' : ''}" style="border-left-color:var(--secondary);" data-day-row-id="${row.id}">
                   <div class="festival-date-box">
                     <div class="festival-date-day" style="color:var(--secondary);">${escapeHtml(formatDigits(row.tithi, d))}</div>
                     <div class="festival-date-mon">तिथि</div>
@@ -279,7 +280,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
 
       ${monthFamilySection}
 
-      <!-- Month Festivals -->
+      <!-- Month Festivals (Clicking opens Dedicated Festival Info Popup with all years/tithis) -->
       <section class="card">
         <div class="section-header">
           <h2 class="section-title"><i data-lucide="scroll-text"></i> ${escapeHtml(monthObj.nameHi)} माह के पर्व एवं व्रत</h2>
@@ -291,11 +292,11 @@ export function renderCalendar(container, { openDayModal, navigate }) {
   `;
 
   if (todayRow) {
-    bindHeroBannerEvents(container, todayRow, { openDayModal, navigate });
+    bindHeroBannerEvents(container, todayRow, { openDayModal, openFestivalModal, navigate });
   }
 
   const rerender = () => {
-    renderCalendar(container, { openDayModal, navigate });
+    renderCalendar(container, { openDayModal, openFestivalModal, navigate });
     refreshIcons(container);
   };
 
@@ -330,7 +331,7 @@ export function renderCalendar(container, { openDayModal, navigate }) {
     rerender();
   });
 
-  // Tithi Dropdown -> highlight & open popup (with top "पूर्ण तिथि देखें" button)
+  // Tithi Dropdown -> highlight & open Day popup (with top "पूर्ण तिथि देखें" button)
   container.querySelector('#calTithiSelect')?.addEventListener('change', (e) => {
     if (!e.target.value) return;
     const row = store.rows[Number(e.target.value)];
@@ -349,12 +350,24 @@ export function renderCalendar(container, { openDayModal, navigate }) {
 
   container.querySelector('#calPrintBtn')?.addEventListener('click', () => window.print());
 
-  // Click any day cell or festival/family row -> open popup
-  container.querySelectorAll('[data-row-id]').forEach((el) => {
+  // Click any day cell in grid -> open Day popup
+  container.querySelectorAll('[data-day-row-id]').forEach((el) => {
     el.addEventListener('click', () => {
-      const row = store.rows[Number(el.dataset.rowId)];
+      const row = store.rows[Number(el.dataset.dayRowId)];
       if (row) {
         selectedRowId = row.id;
+        openDayModal(row);
+      }
+    });
+  });
+
+  // Click any festival in below list -> open Dedicated Festival Info popup
+  container.querySelectorAll('[data-fest-row-id]').forEach((el) => {
+    el.addEventListener('click', () => {
+      const row = store.rows[Number(el.dataset.festRowId)];
+      if (row && openFestivalModal) {
+        openFestivalModal(row);
+      } else if (row) {
         openDayModal(row);
       }
     });
