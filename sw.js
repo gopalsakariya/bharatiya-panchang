@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'panchang-pro-v6';
-const DATA_CACHE = 'panchang-data-v6';
+const CACHE_VERSION = 'panchang-pro-v7';
+const DATA_CACHE = 'panchang-data-v7';
 
 const APP_SHELL = [
   './',
@@ -10,6 +10,7 @@ const APP_SHELL = [
   './css/tokens.css',
   './css/layout.css',
   './css/components.css',
+  './css/android-native.css',
   './js/config.js',
   './js/astronomy.js',
   './js/personal.js',
@@ -19,6 +20,7 @@ const APP_SHELL = [
   './js/utils.js',
   './js/router.js',
   './js/app.js',
+  './js/androidShell.js',
   './js/views/today.js',
   './js/views/calendar.js',
   './js/views/festivals.js',

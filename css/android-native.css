@@ -1,0 +1,525 @@
+/* ==========================================================================
+   ANDROID NATIVE SHELL & MATERIAL 3 MOBILE ERGONOMICS
+   Scoped strictly to mobile/Android viewports so Desktop stays untouched
+   ========================================================================== */
+
+/* --- TOUCH RIPPLE & NATIVE SCROLL PHYSICS --- */
+.m3-ripple {
+  position: relative;
+  overflow: hidden;
+}
+
+.m3-ripple-wave {
+  position: absolute;
+  border-radius: 50%;
+  transform: scale(0);
+  background: currentColor;
+  opacity: 0.16;
+  pointer-events: none;
+  animation: m3RippleAnim 480ms cubic-bezier(0.2, 0, 0, 1) forwards;
+}
+
+@keyframes m3RippleAnim {
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* Poster mobile tab bar (hidden on desktop) */
+.poster-mobile-tabs {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  html,
+  body {
+    overscroll-behavior-y: contain;
+    -webkit-text-size-adjust: 100%;
+  }
+
+  /* Prevent Android Chrome auto-zoom on form fields */
+  input[type="text"],
+  input[type="search"],
+  input[type="date"],
+  input[type="number"],
+  select,
+  textarea,
+  .select-input,
+  .text-input,
+  .textarea-input {
+    font-size: 16px !important;
+  }
+
+  /* --- ANDROID MATERIAL 3 TOP APP BAR --- */
+  .topbar {
+    min-height: 60px;
+    padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
+    gap: 8px;
+    box-shadow: 0 1px 0 var(--border-subtle);
+  }
+
+  .mobile-brand-dot {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-subtle);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 120ms ease, border-color 150ms ease;
+  }
+
+  .mobile-brand-dot:active {
+    transform: scale(0.93);
+    border-color: var(--accent);
+  }
+
+  .mobile-brand-dot img {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+  }
+
+  .topbar-title {
+    font-size: 0.96rem;
+    line-height: 1.2;
+  }
+
+  .topbar-subtitle {
+    font-size: 0.82rem;
+    line-height: 1.2;
+  }
+
+  .topbar-actions {
+    gap: 6px;
+  }
+
+  .topbar-actions .icon-btn {
+    width: 38px;
+    height: 38px;
+    border-radius: 12px;
+  }
+
+  /* --- ANDROID MAIN VIEWPORT --- */
+  .main-content {
+    padding: 12px 12px calc(82px + env(safe-area-inset-bottom));
+  }
+
+  .stack-md {
+    gap: 14px;
+  }
+
+  .card {
+    padding: 15px 14px;
+    border-radius: 18px;
+  }
+
+  /* --- ANDROID HERO BANNER --- */
+  .hero-card {
+    padding: 18px 16px;
+    border-radius: 22px;
+  }
+
+  .hero-top {
+    margin-bottom: 10px;
+    gap: 6px;
+  }
+
+  .hero-pill {
+    padding: 4px 10px;
+    font-size: 0.74rem;
+  }
+
+  .hero-tithi {
+    font-size: 1.65rem;
+    margin-bottom: 2px;
+  }
+
+  .hero-samvat-row {
+    font-size: 1.15rem;
+    margin-bottom: 6px;
+  }
+
+  .hero-date {
+    font-size: 0.9rem;
+    margin-bottom: 12px;
+  }
+
+  .hero-meta-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .hero-meta-grid .hero-meta-box:last-child {
+    grid-column: 1 / -1;
+  }
+
+  .hero-meta-box {
+    padding: 9px 11px;
+    border-radius: 12px;
+  }
+
+  .hero-meta-label {
+    font-size: 0.68rem;
+  }
+
+  .hero-meta-value {
+    font-size: 0.9rem;
+  }
+
+  .hero-highlight-strip {
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .hero-highlight-card {
+    padding: 11px 12px;
+    border-radius: 14px;
+  }
+
+  /* Horizontal pill bar for Hero Actions on Android */
+  .hero-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    gap: 8px;
+    padding-bottom: 2px;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .hero-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .hero-actions .btn {
+    flex-shrink: 0;
+    min-height: 40px;
+    padding: 8px 13px;
+    font-size: 0.84rem;
+    border-radius: 12px;
+  }
+
+  /* --- ANDROID 3-DROPDOWN CALENDAR TOOLBAR (NO TEXT CLIPPING) --- */
+  .calendar-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .triple-dropdown-bar {
+    display: grid;
+    grid-template-columns: 38px 0.9fr 1.25fr 38px;
+    gap: 6px;
+    align-items: end;
+    width: 100%;
+  }
+
+  .triple-dropdown-bar #prevMonthBtn,
+  .triple-dropdown-bar #nextMonthBtn {
+    display: inline-flex !important;
+    width: 38px;
+    height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  /* Put Tithi dropdown full-width on row 2 so all 3 dropdowns read cleanly */
+  .triple-dropdown-bar .dropdown-field:nth-of-type(3) {
+    grid-column: 1 / -1;
+  }
+
+  .triple-dropdown-bar .select-input {
+    min-height: 44px;
+    padding: 8px 10px;
+    border-radius: 12px;
+    font-size: 0.95rem !important;
+  }
+
+  .toolbar-quick-btns {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .toolbar-quick-btns .btn {
+    min-height: 42px;
+    border-radius: 12px;
+  }
+
+  .calendar-meta-strip {
+    gap: 6px;
+    margin-bottom: 12px;
+  }
+
+  .calendar-meta-strip .badge {
+    font-size: 0.72rem;
+    padding: 4px 8px;
+  }
+
+  /* --- ANDROID 7-COLUMN CALENDAR GRID --- */
+  .weekdays-row {
+    gap: 4px;
+    margin-bottom: 6px;
+  }
+
+  .weekday-head {
+    font-size: 0.76rem;
+    padding: 4px 0;
+  }
+
+  .days-matrix {
+    gap: 4px;
+  }
+
+  .day-cell {
+    min-height: 58px;
+    padding: 6px 2px 5px;
+    border-radius: 11px;
+    gap: 2px;
+  }
+
+  .day-tithi {
+    font-size: 1.02rem;
+  }
+
+  .day-tithi.is-compact {
+    font-size: 0.78rem;
+  }
+
+  .day-greg {
+    font-size: 0.64rem;
+  }
+
+  .day-past-mark {
+    top: 3px;
+    left: 4px;
+    font-size: 0.58rem;
+  }
+
+  .day-dots {
+    top: 4px;
+    right: 4px;
+    gap: 2px;
+  }
+
+  .dot-festival,
+  .dot-bookmark,
+  .dot-family,
+  .dot-note {
+    width: 5px;
+    height: 5px;
+  }
+
+  /* --- FESTIVAL CARDS ON ANDROID --- */
+  .festival-item {
+    padding: 12px;
+    gap: 10px;
+    border-radius: 14px;
+  }
+
+  .festival-date-box {
+    min-width: 58px;
+    padding: 6px 8px;
+  }
+
+  .festival-date-day {
+    font-size: 1.05rem;
+  }
+
+  .festival-title {
+    font-size: 0.94rem;
+  }
+
+  .festival-meta {
+    font-size: 0.76rem;
+  }
+
+  /* --- CHOGHADIYA GRID ON ANDROID --- */
+  .choghadiya-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .choghadiya-slot {
+    padding: 9px 10px;
+    border-radius: 12px;
+  }
+
+  /* --- MATERIAL 3 BOTTOM NAVIGATION BAR --- */
+  .bottom-nav {
+    display: grid;
+    grid-template-columns: repeat(5, 1fr);
+    gap: 2px;
+    padding: 6px 6px calc(8px + env(safe-area-inset-bottom));
+    background: var(--bg-surface);
+    border-top: 1px solid var(--border-subtle);
+    box-shadow: 0 -4px 20px rgba(0, 0, 0, 0.18);
+  }
+
+  .bottom-tab {
+    position: relative;
+    padding: 4px 2px;
+    gap: 4px;
+    border-radius: 14px;
+    background: transparent !important;
+    color: var(--text-secondary);
+    font-size: 0.7rem;
+    font-weight: 700;
+  }
+
+  .bottom-tab svg {
+    width: 22px;
+    height: 22px;
+    padding: 3px 14px;
+    box-sizing: content-box;
+    border-radius: 999px;
+    transition: background-color 180ms ease, color 180ms ease, transform 150ms ease;
+  }
+
+  .bottom-tab.active {
+    color: var(--accent);
+  }
+
+  .bottom-tab.active svg {
+    background: var(--accent-soft);
+    color: var(--accent);
+  }
+
+  .bottom-tab:active svg {
+    transform: scale(0.92);
+  }
+
+  /* --- NATIVE ANDROID BOTTOM SHEETS --- */
+  .detail-dialog,
+  .poster-dialog {
+    margin: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .dialog-sheet,
+  .poster-sheet {
+    border-radius: 26px 26px 0 0;
+    border-bottom: none;
+    max-height: 92dvh;
+    padding-bottom: calc(18px + env(safe-area-inset-bottom));
+  }
+
+  .dialog-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin-bottom: 12px;
+  }
+
+  .dialog-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .dialog-actions .btn {
+    min-height: 44px;
+    font-size: 0.86rem;
+    border-radius: 12px;
+  }
+
+  /* --- ANDROID POSTER STUDIO (TABBED PREVIEW / EDIT) --- */
+  .poster-header {
+    padding: 12px 14px;
+  }
+
+  .poster-mobile-tabs {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 8px 14px;
+    background: var(--bg-elevated);
+    border-bottom: 1px solid var(--border-subtle);
+    flex-shrink: 0;
+  }
+
+  .poster-mobile-tab-btn {
+    min-height: 38px;
+    border-radius: 10px;
+    border: 1px solid var(--border-subtle);
+    background: var(--bg-surface);
+    color: var(--text-secondary);
+    font-size: 0.85rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    cursor: pointer;
+  }
+
+  .poster-mobile-tab-btn.active {
+    background: var(--accent);
+    color: var(--accent-on);
+    border-color: transparent;
+  }
+
+  .poster-workspace {
+    grid-template-columns: 1fr;
+  }
+
+  .poster-preview-pane.is-mobile-hidden,
+  .poster-controls-pane.is-mobile-hidden {
+    display: none !important;
+  }
+
+  .poster-preview-pane {
+    padding: 14px;
+    border-right: none;
+    border-bottom: none;
+  }
+
+  .poster-canvas-frame {
+    max-width: 290px;
+  }
+
+  .poster-export-bar {
+    max-width: 100%;
+  }
+
+  .poster-export-bar .btn {
+    min-height: 46px;
+    border-radius: 14px;
+  }
+
+  .poster-controls-pane {
+    padding: 14px;
+  }
+
+  /* --- CTRL+K COMMAND PALETTE ON ANDROID --- */
+  .cmd-dialog {
+    margin: auto 0 0 0;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  .cmd-sheet {
+    border-radius: 24px 24px 0 0;
+    max-height: 85dvh;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+}
+
+@media (max-width: 380px) {
+  .choghadiya-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .detail-kv-grid {
+    grid-template-columns: 1fr;
+  }
+}
