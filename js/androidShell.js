@@ -7,17 +7,16 @@ const DIALOG_IDS = ['dayModal', 'festivalModal', 'posterModal', 'cmdModal', 'and
 
 /**
  * 1. Android Hardware Back Button / Edge-Swipe Gesture Integration
- * Pushing a lightweight history entry whenever a bottom sheet opens ensures
- * pressing Android's system Back button closes the sheet instead of exiting the PWA.
+ * Tracks programmatic history.back() calls so switching directly from one modal
+ * (e.g., dayModal or festivalModal) to posterModal never accidentally closes posterModal.
  */
 function setupAndroidBackNavigation() {
   const pushedStack = [];
-  let ignoringPop = false;
+  let programmaticBacks = 0;
 
   const getOpenDialogs = () =>
     DIALOG_IDS.map((id) => document.getElementById(id)).filter((el) => el && el.open);
 
-  // Watch for any dialog opening or closing
   const observer = new MutationObserver((mutations) => {
     for (const m of mutations) {
       if (m.type !== 'attributes' || m.attributeName !== 'open') continue;
@@ -33,7 +32,8 @@ function setupAndroidBackNavigation() {
         const idx = pushedStack.lastIndexOf(dialog.id);
         if (idx !== -1) {
           pushedStack.splice(idx, 1);
-          if (!ignoringPop && window.history.state?.androidSheet === dialog.id) {
+          if (window.history.state?.androidSheet === dialog.id) {
+            programmaticBacks += 1;
             window.history.back();
           }
         }
@@ -47,14 +47,17 @@ function setupAndroidBackNavigation() {
   });
 
   window.addEventListener('popstate', () => {
+    if (programmaticBacks > 0) {
+      programmaticBacks -= 1;
+      return;
+    }
+
     const openDialogs = getOpenDialogs();
     if (openDialogs.length > 0) {
-      ignoringPop = true;
       const topDialog = openDialogs[openDialogs.length - 1];
+      const idx = pushedStack.lastIndexOf(topDialog.id);
+      if (idx !== -1) pushedStack.splice(idx, 1);
       topDialog.close();
-      setTimeout(() => {
-        ignoringPop = false;
-      }, 60);
     }
   });
 }
@@ -76,7 +79,6 @@ function setupSheetDragToDismiss() {
       'touchstart',
       (e) => {
         if (window.innerWidth > 900) return;
-        // Only start drag when scrolled to the very top of the sheet
         if (sheet.scrollTop > 4) return;
         startY = e.touches[0].clientY;
         currentY = startY;
@@ -143,7 +145,6 @@ function setupTouchFeedback() {
       const target = e.target.closest('.bottom-tab, .btn, .icon-btn, .day-cell, .chip, .festival-item, .mobile-brand-dot');
       if (!target || target.disabled) return;
 
-      // Subtle native tap vibration on navigation tabs & calendar day cells
       if (navigator.vibrate && (target.classList.contains('bottom-tab') || target.classList.contains('day-cell'))) {
         navigator.vibrate(8);
       }
@@ -210,7 +211,6 @@ function setupMobilePosterTabs() {
       btn.addEventListener('click', () => setTab(btn.dataset.posterTab));
     });
 
-    // Default to Preview tab whenever opened on mobile
     const obs = new MutationObserver(() => {
       if (posterModal.open) setTab('preview');
     });

@@ -121,7 +121,10 @@ function wrapText(ctx, text, maxWidth, maxLines = 4) {
 /**
  * Create default editable poster configuration for any Panchang row
  */
-export function createDefaultPosterState(row, { theme = 'dark', location, useDev = false, familyEvents = [], focusFestival = false } = {}) {
+export function createDefaultPosterState(
+  row,
+  { theme = 'dark', location, useDev = false, familyEvents = [], focusFestival = false } = {}
+) {
   const tplKey = POSTER_TEMPLATES[theme] ? theme : 'dark';
   const tpl = POSTER_TEMPLATES[tplKey];
   const lat = location?.lat ?? 23.0225;
@@ -159,14 +162,16 @@ export function createDefaultPosterState(row, { theme = 'dark', location, useDev
     showBrandPill: true,
     brandText: '☀ भारतीय पंचांग',
 
-    titleText: focusFestival && row.hasFestival
-      ? row.noteItems[0]
-      : `${row.monthHi} • तिथि ${formatDigits(row.tithi, useDev)}`,
+    titleText:
+      focusFestival && row.hasFestival
+        ? row.noteItems[0]
+        : `${row.monthHi} • तिथि ${formatDigits(row.tithi, useDev)}`,
 
     showSamvatRow: true,
-    samvatText: focusFestival && row.hasFestival
-      ? `${row.monthHi} • तिथि ${formatDigits(row.tithi, useDev)} | विक्रम संवत ${formatDigits(row.vikramYear, useDev)}`
-      : `विक्रम संवत ${formatDigits(row.vikramYear, useDev)} • कलियुग वर्ष ${formatDigits(row.kaliYuga, useDev)}`,
+    samvatText:
+      focusFestival && row.hasFestival
+        ? `${row.monthHi} • तिथि ${formatDigits(row.tithi, useDev)} | विक्रम संवत ${formatDigits(row.vikramYear, useDev)}`
+        : `विक्रम संवत ${formatDigits(row.vikramYear, useDev)} • कलियुग वर्ष ${formatDigits(row.kaliYuga, useDev)}`,
 
     showDateRow: true,
     dateText: formatGregorianFullHi(row.isoDate, row.weekday, useDev),
@@ -201,6 +206,7 @@ export function renderPosterCanvas(canvas, state) {
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
+  if (!ctx) return;
 
   const tpl = POSTER_TEMPLATES[state.templateId] || POSTER_TEMPLATES.dark;
   const fontObj = FONT_FAMILIES.find((f) => f.id === state.fontStyle) || FONT_FAMILIES[0];
@@ -279,7 +285,7 @@ export function renderPosterCanvas(canvas, state) {
     cursorY += Math.round(titleSize * 1.18);
   });
 
-  // 7. Row 2: Vikram Samvat & Kali Yuga (matching prominence right below!)
+  // 7. Row 2: Vikram Samvat & Kali Yuga
   if (state.showSamvatRow && state.samvatText) {
     ctx.fillStyle = state.samvatColor;
     const samvatSize = Math.round(44 * scale);
@@ -383,25 +389,23 @@ function canvasToPngBlob(canvas) {
 }
 
 /**
- * Open the Interactive WhatsApp Poster Studio Modal
+ * Open the Interactive WhatsApp Poster Studio Modal immediately
  */
-export async function openPosterEditor(row, options = {}) {
+export function openPosterEditor(row, options = {}) {
   const modal = document.getElementById('posterModal');
   const canvas = document.getElementById('posterPreviewCanvas');
   const controlsPane = document.getElementById('posterControlsPane');
   if (!modal || !canvas || !controlsPane || !row) return;
 
-  if (document.fonts && document.fonts.ready) {
-    try {
-      await document.fonts.ready;
-    } catch {
-      // continue with loaded fonts
-    }
-  }
-
   let state = createDefaultPosterState(row, options);
 
-  const redraw = () => renderPosterCanvas(canvas, state);
+  const redraw = () => {
+    try {
+      renderPosterCanvas(canvas, state);
+    } catch (err) {
+      console.error('Poster render error:', err);
+    }
+  };
 
   function renderControls() {
     controlsPane.innerHTML = `
@@ -674,8 +678,15 @@ export async function openPosterEditor(row, options = {}) {
 
   refreshIcons(modal);
   if (!modal.open) modal.showModal();
+
+  // Re-render once web fonts finish loading so Devanagari glyphs stay razor-sharp
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => {
+      if (modal.open) redraw();
+    }).catch(() => {});
+  }
 }
 
-export async function shareOrDownloadPanchangCard(row, options = {}) {
+export function shareOrDownloadPanchangCard(row, options = {}) {
   return openPosterEditor(row, options);
 }
