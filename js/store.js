@@ -14,6 +14,7 @@ const THEME_META_COLORS = {
 };
 
 const CUSTOM_API_KEY = 'bp_custom_api_url_v3';
+const MERGED_EVENTS_KEY = 'bp_merged_events_v3';
 
 class PanchangStore {
   constructor() {
@@ -24,10 +25,11 @@ class PanchangStore {
     this.todayISO = getLocalTodayISO();
     this.selectedMonthIndex = 0;
 
-    this.status = 'loading'; // loading | live | backup | cached | offline | error
+    this.status = 'loading';
     this.lastUpdated = localStorage.getItem(CONFIG.STORAGE_KEYS.UPDATED_AT) || '';
     this.errorMessage = '';
     this.customApiUrl = localStorage.getItem(CUSTOM_API_KEY) || '';
+    this.mergedEventsMap = this._loadMergedEvents();
 
     this.theme = localStorage.getItem(CONFIG.STORAGE_KEYS.THEME) || 'dark';
     this.lang = localStorage.getItem(CONFIG.STORAGE_KEYS.LANG) || 'hi';
@@ -45,6 +47,66 @@ class PanchangStore {
 
   notify(event = 'update') {
     this.listeners.forEach((fn) => fn(event, this));
+  }
+
+  _loadMergedEvents() {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(MERGED_EVENTS_KEY) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /**
+   * Merge community/personal CSV or JSON rows onto existing sheet dates without overwriting the base sheet
+   */
+  mergeCustomEvents(rawRows) {
+    if (!Array.isArray(rawRows) || rawRows.length === 0) {
+      throw new Error('फाइल में वैध दिनांक व विवरण नहीं मिले');
+    }
+
+    let mergedCount = 0;
+    rawRows.forEach((raw) => {
+      const iso = normalizeISO(raw.GregorianDate || raw.date || raw.Date || '');
+      const title = String(raw.Notes || raw.Title || raw.Event || raw.title || '').trim();
+      if (!iso || !title) return;
+
+      const existing = Array.isArray(this.mergedEventsMap[iso]) ? this.mergedEventsMap[iso] : [];
+      if (!existing.includes(title)) {
+        this.mergedEventsMap[iso] = [...existing, title];
+        mergedCount += 1;
+      }
+    });
+
+    if (mergedCount === 0) {
+      throw new Error('मर्ज करने के लिए कोई नई प्रविष्टि नहीं मिली');
+    }
+
+    localStorage.setItem(MERGED_EVENTS_KEY, JSON.stringify(this.mergedEventsMap));
+
+    const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      const keepMonth = this.selectedMonthIndex;
+      this._hydrate(parsed);
+      if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
+      this.notify('ready');
+    }
+    return mergedCount;
+  }
+
+  clearMergedEvents() {
+    this.mergedEventsMap = {};
+    localStorage.removeItem(MERGED_EVENTS_KEY);
+    const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
+    if (cachedRaw) {
+      const parsed = JSON.parse(cachedRaw);
+      const keepMonth = this.selectedMonthIndex;
+      this._hydrate(parsed);
+      if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
+      this.notify('ready');
+    }
   }
 
   getActiveApiUrl() {
@@ -79,9 +141,6 @@ class PanchangStore {
     return rawRows.length;
   }
 
-  /**
-   * Re-evaluate 4:15 AM day boundary (called on init & 4:15 AM timer)
-   */
   refreshTodayBoundary(shouldNotify = true) {
     const freshToday = getLocalTodayISO();
     if (freshToday !== this.todayISO) {
@@ -191,7 +250,6 @@ class PanchangStore {
     document.documentElement.setAttribute('lang', this.lang);
     this.todayISO = getLocalTodayISO();
 
-    // 1. Instant hydrate from local cache
     const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
     if (cachedRaw) {
       try {
@@ -207,7 +265,6 @@ class PanchangStore {
       }
     }
 
-    // 2. Live sync from Google Sheet with automatic static GitHub backup fallback
     await this.syncFromNetwork(Boolean(cachedRaw), cachedRaw);
   }
 
@@ -244,7 +301,6 @@ class PanchangStore {
       }
       return true;
     } catch (err) {
-      // Automatic fallback to GitHub Actions static backup.json
       if (this.rows.length === 0) {
         try {
           const backupRes = await fetch(CONFIG.BACKUP_URL);
@@ -310,8 +366,10 @@ class PanchangStore {
 
       const n1 = raw.Notes ? String(raw.Notes).trim() : '';
       const n2 = raw.Notes2 ? String(raw.Notes2).trim() : '';
-      const combinedNotes = [n1, n2].filter(Boolean).join(', ');
-      const noteItems = splitNotes(combinedNotes);
+      const extraMerged = Array.isArray(this.mergedEventsMap[isoDate]) ? this.mergedEventsMap[isoDate] : [];
+      const baseItems = splitNotes([n1, n2].filter(Boolean).join(', '));
+      const noteItems = [...new Set([...baseItems, ...extraMerged])];
+      const combinedNotes = noteItems.join(', ');
 
       const entry = {
         id: idx,

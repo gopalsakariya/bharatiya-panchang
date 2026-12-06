@@ -14,7 +14,8 @@ const KEYS = {
   FAMILY: CONFIG.STORAGE_KEYS?.FAMILY || 'bp_family_v3',
   VRAT: CONFIG.STORAGE_KEYS?.VRAT || 'bp_vrat_v3',
   MALA: CONFIG.STORAGE_KEYS?.MALA || 'bp_mala_v3',
-  NOTIF: CONFIG.STORAGE_KEYS?.NOTIF || 'bp_notif_v3'
+  NOTIF: CONFIG.STORAGE_KEYS?.NOTIF || 'bp_notif_v3',
+  JANMA: 'bp_janma_profile_v3'
 };
 
 function stripAdhikPrefix(monthHi) {
@@ -28,6 +29,7 @@ class PersonalStore {
     this.vratLog = new Set(this._loadArr(KEYS.VRAT));
     this.mala = this._loadMala();
     this.notifications = this._loadNotifications();
+    this.janmaProfile = this._loadJanmaProfile();
     this.listeners = new Set();
   }
 
@@ -62,13 +64,14 @@ class PersonalStore {
     const today = getLocalTodayISO();
     const defaults = {
       beads: 0,
+      targetBeads: 108,
       malasToday: 0,
       totalMalas: 0,
       streak: 0,
       lastDate: today,
       mantra: 'ॐ नमः शिवाय',
       soundEnabled: true,
-      history: {} // { 'YYYY-MM-DD': malasCompleted }
+      history: {}
     };
 
     try {
@@ -78,10 +81,10 @@ class PersonalStore {
       const merged = {
         ...defaults,
         ...saved,
+        targetBeads: Number(saved.targetBeads) || 108,
         history: saved.history && typeof saved.history === 'object' ? saved.history : {}
       };
 
-      // Reset daily counter if date rolled past 4:15 AM
       if (merged.lastDate !== today) {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
@@ -121,6 +124,42 @@ class PersonalStore {
     this.notifications = { ...this.notifications, ...patch };
     localStorage.setItem(KEYS.NOTIF, JSON.stringify(this.notifications));
     this.notify('notifications');
+  }
+
+  // --- PERSONAL JANMA NAKSHATRA & RASHI (FOR DAILY TARABALAM / CHANDRABALAM) ---
+  _loadJanmaProfile() {
+    const defaults = {
+      enabled: false,
+      name: '',
+      birthDate: '',
+      birthTime: '12:00',
+      placeName: 'अहमदाबाद',
+      lat: 23.0225,
+      lng: 72.5714,
+      nakshatraIndex: 0,
+      nakshatraName: 'अश्विनी',
+      pada: 1,
+      rashiIndex: 0,
+      rashiName: 'मेष'
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEYS.JANMA) || 'null');
+      return saved && typeof saved === 'object' ? { ...defaults, ...saved } : defaults;
+    } catch {
+      return defaults;
+    }
+  }
+
+  setJanmaProfile(patch) {
+    this.janmaProfile = { ...this.janmaProfile, ...patch, enabled: true };
+    localStorage.setItem(KEYS.JANMA, JSON.stringify(this.janmaProfile));
+    this.notify('janma');
+  }
+
+  clearJanmaProfile() {
+    this.janmaProfile = { ...this.janmaProfile, enabled: false };
+    localStorage.setItem(KEYS.JANMA, JSON.stringify(this.janmaProfile));
+    this.notify('janma');
   }
 
   // --- PERSONAL DATE NOTES ---
@@ -204,9 +243,17 @@ class PersonalStore {
     return done;
   }
 
-  // --- 108 JAP MALA COUNTER + WEB AUDIO TEMPLE BELL ---
+  // --- JAP MALA COUNTER + WEB AUDIO TEMPLE BELL ---
   setMantra(mantra) {
     this.mala.mantra = String(mantra || 'ॐ नमः शिवाय').trim();
+    this._saveMala();
+    this.notify('mala');
+  }
+
+  setMalaTarget(target) {
+    const valid = [11, 21, 51, 108, 1008].includes(Number(target)) ? Number(target) : 108;
+    this.mala.targetBeads = valid;
+    if (this.mala.beads >= valid) this.mala.beads = 0;
     this._saveMala();
     this.notify('mala');
   }
@@ -225,10 +272,11 @@ class PersonalStore {
       this.mala.lastDate = today;
     }
 
+    const goal = Number(this.mala.targetBeads) || 108;
     this.mala.beads += 1;
     let completedMala = false;
 
-    if (this.mala.beads >= 108) {
+    if (this.mala.beads >= goal) {
       this.mala.beads = 0;
       this.mala.malasToday += 1;
       this.mala.totalMalas += 1;
@@ -273,6 +321,7 @@ class PersonalStore {
       familyEvents: this.familyEvents,
       vratLog: [...this.vratLog],
       mala: this.mala,
+      janmaProfile: this.janmaProfile,
       bookmarks: JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.BOOKMARKS) || '[]')
     };
   }
@@ -300,6 +349,10 @@ class PersonalStore {
         history: data.mala.history && typeof data.mala.history === 'object' ? data.mala.history : {}
       };
       this._saveMala();
+    }
+    if (data.janmaProfile && typeof data.janmaProfile === 'object') {
+      this.janmaProfile = { ...this.janmaProfile, ...data.janmaProfile };
+      localStorage.setItem(KEYS.JANMA, JSON.stringify(this.janmaProfile));
     }
     if (Array.isArray(data.bookmarks)) {
       localStorage.setItem(CONFIG.STORAGE_KEYS.BOOKMARKS, JSON.stringify(data.bookmarks));

@@ -1,9 +1,11 @@
 import { store } from '../store.js';
 import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
-import { getDayAstronomy, formatTimeIST, formatRange } from '../astronomy.js';
+import { getDayAstronomy, getSamvatsaraInfo, formatTimeIST, formatRange } from '../astronomy.js';
+import { getPersonalDailyScore } from '../jyotish.js';
+import { getSkyAndWeather, getDailyGitaShloka } from '../apiExtras.js';
 import { openPosterEditor } from '../shareCard.js';
 import { getMatchingKathasForRow, openKathaReader } from '../kathas.js';
-import { speakDayPanchang, isSpeaking } from '../voice.js';
+import { speakDayPanchang, speakCustomText, isSpeaking } from '../voice.js';
 import {
   escapeHtml,
   formatDigits,
@@ -18,7 +20,7 @@ import {
   refreshIcons
 } from '../utils.js';
 
-let muhuratTab = 'chog-day'; // 'chog-day' | 'chog-night' | 'hora-day' | 'hora-night'
+let muhuratTab = 'chog-day'; // 'chog-day' | 'chog-night' | 'hora-day' | 'hora-night' | 'gowri-day' | 'gowri-night'
 
 function getCountdownBadge(baseISO, targetISO, useDev) {
   const diff = daysBetweenISO(baseISO, targetISO);
@@ -100,6 +102,7 @@ function getBannerHighlightCards(baseISO) {
  */
 export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}) {
   const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
+  const samvatsara = getSamvatsaraInfo(row.vikramYear);
   const isExactToday = row.isoDate === store.todayISO;
   const pillIcon = isExactToday ? 'sun' : 'calendar-days';
   const pillText = isExactToday
@@ -107,6 +110,11 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
     : mode === 'calendar'
     ? 'उपलब्ध प्रथम तिथि'
     : getRelativeToTodayLabel(row.isoDate, useDev);
+
+  const jp = personal.janmaProfile;
+  const pScore = jp.enabled
+    ? getPersonalDailyScore(jp.nakshatraIndex, jp.rashiIndex, astro.nakshatra.index - 1, astro.chandraRashi.index - 1)
+    : null;
 
   const highlightCards = getBannerHighlightCards(row.isoDate);
   const highlightStripHtml = highlightCards.length
@@ -163,6 +171,8 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <span class="hero-pill"><i data-lucide="${pillIcon}"></i> ${escapeHtml(pillText)}</span>
           <span class="hero-pill"><i data-lucide="map-pin"></i> ${escapeHtml(store.location.name)}</span>
+          ${samvatsara.nameHi ? `<span class="hero-pill">🕉️ ${escapeHtml(samvatsara.nameHi)} संवत्सर</span>` : ''}
+          ${pScore ? `<span class="hero-pill" style="background:rgba(52,211,153,0.24);">✨ ${escapeHtml(pScore.taraName)}</span>` : ''}
           ${astro.sankrantiName ? `<span class="hero-pill" style="background:rgba(255,213,79,0.28); color:#fff8e1;">☀ ${escapeHtml(astro.sankrantiName)}</span>` : ''}
           ${astro.isPanchak ? `<span class="hero-pill" style="background:rgba(248,113,113,0.32);">⚠ ${escapeHtml(astro.panchakName)}</span>` : ''}
         </div>
@@ -314,7 +324,6 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
   const astro = getDayAstronomy(activeRow.isoDate, store.location.lat, store.location.lng);
   const activeMonth = store.getMonth(activeRow.monthIndex);
 
-  // Scoped strictly to the current/active Hindu month's festivals only
   const monthFestivals = activeMonth ? activeMonth.rows.filter((r) => r.hasFestival) : [];
   const nextFestInMonth =
     monthFestivals.find((f) => f.isoDate && f.isoDate >= activeRow.isoDate) || null;
@@ -369,7 +378,7 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
       <div class="live-choghadiya-banner quality-${astro.activeChoghadiya.quality}">
         <div>
           <div style="font-size:0.76rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">
-            अभी चल रहा चौघड़िया (${astro.activeChoghadiya.period === 'day' ? 'दिन' : 'रात्रि'}) ${astro.activeHora ? `• सक्रिय होरा: ${escapeHtml(astro.activeHora.hi)}` : ''}
+            अभी चल रहा चौघड़िया (${astro.activeChoghadiya.period === 'day' ? 'दिन' : 'रात्रि'}) ${astro.activeHora ? `• होरा: ${escapeHtml(astro.activeHora.hi)}` : ''} ${astro.activeGowri ? `• ${escapeHtml(astro.activeGowri.hi)}` : ''}
           </div>
           <div style="font-size:1.18rem; font-weight:800; margin-top:2px;">
             ${escapeHtml(astro.activeChoghadiya.hi)} चौघड़िया • ${escapeHtml(formatRange(astro.activeChoghadiya.start, astro.activeChoghadiya.end, d))}
@@ -517,6 +526,8 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     if (tabId === 'chog-night') return { slots: astro.nightChoghadiya, active: astro.activeChoghadiya };
     if (tabId === 'hora-day') return { slots: astro.dayHora, active: astro.activeHora };
     if (tabId === 'hora-night') return { slots: astro.nightHora, active: astro.activeHora };
+    if (tabId === 'gowri-day') return { slots: astro.dayGowri, active: astro.activeGowri };
+    if (tabId === 'gowri-night') return { slots: astro.nightGowri, active: astro.activeGowri };
     return { slots: astro.dayChoghadiya, active: astro.activeChoghadiya };
   };
 
@@ -560,31 +571,38 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           </div>
 
           <div class="detail-kv">
-            <div class="detail-kv-label">पंचक व भद्रा स्थिति</div>
-            <div class="detail-kv-val" style="color:${astro.isPanchak || astro.isBhadra ? 'var(--danger)' : 'var(--success)'};">
-              ${astro.isPanchak ? escapeHtml(astro.panchakName) : astro.isBhadra ? 'भद्रा सक्रिय' : 'पंचक एवं भद्रा मुक्त ✓'}
-            </div>
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">वार: ${escapeHtml(activeRow.weekday || '—')}</div>
+            <div class="detail-kv-label">दिशा शूल एवं यात्रा उपाय</div>
+            <div class="detail-kv-val" style="color:var(--warning);">${escapeHtml(astro.dishaShool.dir)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">उपाय: ${escapeHtml(astro.dishaShool.parihara)}</div>
           </div>
         </div>
       </section>
 
-      <!-- Live Muhurat, Astronomy, Choghadiya & 24-Hour Planetary Hora -->
+      <!-- Live Muhurat, Brahma Muhurta, Astronomy, Choghadiya, Hora & Gowri Panchangam -->
       <section class="card">
         <div class="section-header">
-          <h2 class="section-title"><i data-lucide="clock-3"></i> मुहूर्त, चौघड़िया एवं २४ घंटे की होरा (${escapeHtml(store.location.name)})</h2>
-          <button type="button" class="btn btn-sm no-print" id="changeCityBtn">
-            <i data-lucide="map-pin"></i> शहर बदलें
-          </button>
+          <h2 class="section-title"><i data-lucide="clock-3"></i> मुहूर्त, ब्रह्म मुहूर्त, चौघड़िया, होरा व गौरी पंचांग (${escapeHtml(store.location.name)})</h2>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <span id="todaySkyWeatherSlot"></span>
+            <button type="button" class="btn btn-sm no-print" id="changeCityBtn">
+              <i data-lucide="map-pin"></i> शहर बदलें
+            </button>
+          </div>
         </div>
 
         ${liveChoghadiyaHtml}
 
         <div class="grid-4" style="margin-bottom:16px;">
           <div class="detail-kv">
+            <div class="detail-kv-label">ब्रह्म मुहूर्त एवं प्रातः संध्या</div>
+            <div class="detail-kv-val" style="color:var(--accent);">${escapeHtml(formatRange(astro.brahmaMuhurta.start, astro.brahmaMuhurta.end, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">प्रातः संध्या: ${escapeHtml(formatRange(astro.pratahSandhya.start, astro.pratahSandhya.end, d))}</div>
+          </div>
+
+          <div class="detail-kv">
             <div class="detail-kv-label">सूर्योदय / सूर्यास्त</div>
             <div class="detail-kv-val">${escapeHtml(formatTimeIST(astro.sunrise, d))} • ${escapeHtml(formatTimeIST(astro.sunset, d))}</div>
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">दिनमान: ${escapeHtml(formatDigits(astro.dayLengthText, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">सायं संध्या: ${escapeHtml(formatRange(astro.sayamSandhya.start, astro.sayamSandhya.end, d))}</div>
           </div>
 
           <div class="detail-kv">
@@ -596,25 +614,21 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           </div>
 
           <div class="detail-kv">
-            <div class="detail-kv-label">राहुकाल (अशुभ)</div>
+            <div class="detail-kv-label">राहुकाल / यमगण्ड / गुलिक</div>
             <div class="detail-kv-val" style="color:var(--danger);">${escapeHtml(formatRange(astro.rahuKaal.start, astro.rahuKaal.end, d))}</div>
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">यमगण्ड: ${escapeHtml(formatRange(astro.yamaganda.start, astro.yamaganda.end, d))}</div>
-          </div>
-
-          <div class="detail-kv">
-            <div class="detail-kv-label">गुलिक काल एवं सक्रिय होरा</div>
-            <div class="detail-kv-val">${escapeHtml(formatRange(astro.gulikaKaal.start, astro.gulikaKaal.end, d))}</div>
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">होरा: ${astro.activeHora ? escapeHtml(astro.activeHora.hi) : '—'}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">यम: ${escapeHtml(formatTimeIST(astro.yamaganda.start, d))} • गुलिक: ${escapeHtml(formatTimeIST(astro.gulikaKaal.start, d))}</div>
           </div>
         </div>
 
         <div class="section-header" style="margin-bottom:10px;">
-          <span style="font-weight:700; font-size:0.94rem;">चौघड़िया व ग्रह होरा सारणी</span>
+          <span style="font-weight:700; font-size:0.94rem;">चौघड़िया, ग्रह होरा एवं गौरी पंचांग</span>
           <div class="chip-row no-print">
             <button type="button" class="chip ${muhuratTab === 'chog-day' ? 'active' : ''}" data-muhurat-tab="chog-day">दिन चौघड़िया</button>
             <button type="button" class="chip ${muhuratTab === 'chog-night' ? 'active' : ''}" data-muhurat-tab="chog-night">रात्रि चौघड़िया</button>
             <button type="button" class="chip ${muhuratTab === 'hora-day' ? 'active' : ''}" data-muhurat-tab="hora-day">दिन होरा (१२)</button>
             <button type="button" class="chip ${muhuratTab === 'hora-night' ? 'active' : ''}" data-muhurat-tab="hora-night">रात्रि होरा (१२)</button>
+            <button type="button" class="chip ${muhuratTab === 'gowri-day' ? 'active' : ''}" data-muhurat-tab="gowri-day">दिन गौरी (८)</button>
+            <button type="button" class="chip ${muhuratTab === 'gowri-night' ? 'active' : ''}" data-muhurat-tab="gowri-night">रात्रि गौरी (८)</button>
           </div>
         </div>
 
@@ -622,6 +636,9 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           ${buildMuhuratSlotsHtml(currentSlotSet.slots, currentSlotSet.active, d)}
         </div>
       </section>
+
+      <!-- Asynchronous Daily Bhagavad Gita Shloka Card -->
+      <div id="todayGitaShlokaSlot"></div>
 
       <!-- Day Details, Family Tithi, Vrat & Personal Note -->
       ${dayDetailsCardHtml}
@@ -678,7 +695,76 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
 
   bindHeroBannerEvents(container, activeRow, { openDayModal, openFestivalModal, navigate });
 
-  // Inject Vrat Katha button if today/selected Tithi has a matching Katha
+  // Async 1: Open-Meteo Sky & Moonrise Visibility
+  getSkyAndWeather(store.location.lat, store.location.lng).then((wx) => {
+    const slot = container.querySelector('#todaySkyWeatherSlot');
+    if (!slot || !wx) return;
+    const tempPart = wx.tempC !== null ? `${formatDigits(wx.tempC, d)}°C • ` : '';
+    slot.innerHTML = `<span class="badge" title="चंद्र दर्शन आकाश स्थिति">${escapeHtml(tempPart)}${escapeHtml(wx.darshanLabel)}</span>`;
+  });
+
+  // Async 2: Daily Bhagavad Gita Shloka Card
+  getDailyGitaShloka(activeRow.isoDate).then((shloka) => {
+    const slot = container.querySelector('#todayGitaShlokaSlot');
+    if (!slot || !shloka) return;
+    slot.innerHTML = `
+      <section class="card stack-sm" style="border-left:4px solid var(--accent);">
+        <div class="section-header" style="margin-bottom:2px;">
+          <h2 class="section-title"><i data-lucide="book-open-check"></i> आज का श्रीमद्भगवद्गीता श्लोक (अध्याय ${formatDigits(shloka.chapter, d)}, श्लोक ${formatDigits(shloka.verse, d)})</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;" class="no-print">
+            <button type="button" class="btn btn-sm btn-soft" id="gitaShlokaListenBtn">
+              <i data-lucide="volume-2"></i> सुनें
+            </button>
+            <button type="button" class="btn btn-sm" id="gitaShlokaCopyBtn">
+              <i data-lucide="copy"></i> कॉपी
+            </button>
+            <button type="button" class="btn btn-sm" id="openFullGitaBtn">
+              सभी १८ अध्याय →
+            </button>
+          </div>
+        </div>
+        <div style="font-family:var(--font-display); font-size:1.05rem; font-weight:700; white-space:pre-line; color:var(--accent);">
+          ${escapeHtml(shloka.slok)}
+        </div>
+        <div style="font-size:0.9rem; color:var(--text-secondary); line-height:1.55;">
+          <strong>भावार्थ:</strong> ${escapeHtml(shloka.hindi)}
+        </div>
+      </section>
+    `;
+    refreshIcons(slot);
+
+    const listenBtn = slot.querySelector('#gitaShlokaListenBtn');
+    listenBtn?.addEventListener('click', () => {
+      const started = speakCustomText(`${shloka.slok}। भावार्थ: ${shloka.hindi}`, {
+        onEnd: () => {
+          listenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+          refreshIcons(listenBtn);
+        }
+      });
+      if (started) {
+        listenBtn.innerHTML = '<i data-lucide="square"></i> रोकें';
+        refreshIcons(listenBtn);
+      } else {
+        listenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+        refreshIcons(listenBtn);
+      }
+    });
+
+    slot.querySelector('#gitaShlokaCopyBtn')?.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(
+          `श्रीमद्भगवद्गीता (अध्याय ${shloka.chapter}, श्लोक ${shloka.verse})\n\n${shloka.slok}\n\nभावार्थ: ${shloka.hindi}\n\n— भारतीय पंचांग (tithi.thegopal.com)`
+        );
+        showToast('गीता श्लोक कॉपी किया गया');
+      } catch {
+        showToast('कॉपी करने में त्रुटि हुई');
+      }
+    });
+
+    slot.querySelector('#openFullGitaBtn')?.addEventListener('click', () => navigate('tools'));
+  });
+
+  // Async 3: Vrat Katha button if today/selected Tithi has a matching Katha
   getMatchingKathasForRow(activeRow).then((kathas) => {
     const slot = container.querySelector('#todayKathaBtnSlot');
     if (slot && kathas.length > 0) {
@@ -687,7 +773,7 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     }
   });
 
-  // Choghadiya & Hora 4-tab switcher
+  // Choghadiya, Hora & Gowri 6-tab switcher
   container.querySelectorAll('[data-muhurat-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
       muhuratTab = btn.dataset.muhuratTab;

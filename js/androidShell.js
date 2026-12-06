@@ -1,5 +1,7 @@
 import { INDIAN_CITIES } from './config.js';
 import { store } from './store.js';
+import { searchGlobalLocations } from './apiExtras.js';
+import { isDronePlaying, toggleTanpuraDrone } from './audio.js';
 import { canInstallPwa, triggerPwaInstall } from './app.js';
 import { escapeHtml, formatDigits, showToast, refreshIcons } from './utils.js';
 
@@ -168,11 +170,18 @@ function setupAndroidQuickDrawer() {
     const d = store.useDevanagariDigits;
     const todayRow = store.getTodayRow();
     const installReady = canInstallPwa();
+    const droneActive = isDronePlaying();
+    const isPresetCity = INDIAN_CITIES.some((c) => c.id === store.location.id);
 
-    const cityOptions = INDIAN_CITIES.map(
-      (c) =>
-        `<option value="${escapeHtml(c.id)}" ${store.location.id === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
-    ).join('');
+    const cityOptions = [
+      !isPresetCity
+        ? `<option value="custom_active" selected>📍 ${escapeHtml(store.location.name)}</option>`
+        : '',
+      ...INDIAN_CITIES.map(
+        (c) =>
+          `<option value="${escapeHtml(c.id)}" ${store.location.id === c.id ? 'selected' : ''}>${escapeHtml(c.name)}</option>`
+      )
+    ].join('');
 
     body.innerHTML = `
       <div class="stack-sm">
@@ -196,14 +205,27 @@ function setupAndroidQuickDrawer() {
             : ''
         }
 
+        <!-- Global Village/City Search & Preset Selector -->
         <div class="detail-kv stack-sm" style="gap:6px;">
-          <label class="detail-kv-label" for="drawerCitySelect">सूर्योदय व चौघड़िया शहर</label>
+          <label class="detail-kv-label" for="drawerCitySelect">सूर्योदय व चौघड़िया शहर / गाँव</label>
+          <div style="display:flex; gap:6px;">
+            <input type="search" id="drawerCitySearchInput" class="text-input" placeholder="गाँव या शहर खोजें...">
+            <button type="button" class="btn btn-sm btn-soft" id="drawerCitySearchBtn" aria-label="खोजें">
+              <i data-lucide="search"></i>
+            </button>
+          </div>
+          <div id="drawerCitySearchResults" class="chip-row hidden"></div>
           <select id="drawerCitySelect" class="select-input">
-            ${store.location.id === 'gps' ? `<option value="gps" selected>📍 ${escapeHtml(store.location.name)}</option>` : ''}
             ${cityOptions}
           </select>
         </div>
 
+        <!-- Tanpura & Om Shruti Drone -->
+        <button type="button" class="btn btn-sm ${droneActive ? 'btn-primary' : 'btn-soft'} btn-full" id="drawerDroneBtn">
+          <i data-lucide="music"></i> तानपुरा एवं ॐ श्रुति नाद: ${droneActive ? 'चालू ✓' : 'बंद'}
+        </button>
+
+        <!-- Quick Theme Switcher -->
         <div class="detail-kv stack-sm" style="gap:8px;">
           <span class="detail-kv-label">ऐप थीम</span>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
@@ -213,6 +235,7 @@ function setupAndroidQuickDrawer() {
           </div>
         </div>
 
+        <!-- Quick Language & Numerals -->
         <div class="detail-kv stack-sm" style="gap:8px;">
           <span class="detail-kv-label">भाषा एवं अंक प्रणाली</span>
           <div style="display:grid; grid-template-columns:repeat(3, 1fr); gap:6px;">
@@ -232,12 +255,45 @@ function setupAndroidQuickDrawer() {
       if (ok) drawer.close();
     });
 
+    const dCityInput = body.querySelector('#drawerCitySearchInput');
+    const dCityResults = body.querySelector('#drawerCitySearchResults');
+    body.querySelector('#drawerCitySearchBtn')?.addEventListener('click', async () => {
+      const q = dCityInput.value.trim();
+      if (q.length < 2) return;
+      dCityResults.classList.remove('hidden');
+      dCityResults.innerHTML = `<span class="badge">खोज रहा है...</span>`;
+      const places = await searchGlobalLocations(q, 5);
+      if (places.length === 0) {
+        dCityResults.innerHTML = `<span class="badge">नहीं मिला</span>`;
+        return;
+      }
+      dCityResults.innerHTML = places
+        .map((p, idx) => `<button type="button" class="chip" data-dcity-idx="${idx}">${escapeHtml(p.name)}</button>`)
+        .join('');
+      dCityResults.querySelectorAll('[data-dcity-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const chosen = places[Number(btn.dataset.dcityIdx)];
+          if (chosen) {
+            store.setLocation(chosen);
+            showToast(`शहर: ${chosen.name}`);
+            renderDrawer();
+          }
+        });
+      });
+    });
+
     body.querySelector('#drawerCitySelect')?.addEventListener('change', (e) => {
       const city = INDIAN_CITIES.find((c) => c.id === e.target.value);
       if (city) {
         store.setLocation(city);
         showToast(`शहर: ${city.name}`);
       }
+    });
+
+    body.querySelector('#drawerDroneBtn')?.addEventListener('click', () => {
+      const active = toggleTanpuraDrone();
+      showToast(active ? 'ॐ श्रुति नाद चालू' : 'ॐ नाद बंद');
+      renderDrawer();
     });
 
     body.querySelectorAll('[data-drawer-theme]').forEach((btn) => {

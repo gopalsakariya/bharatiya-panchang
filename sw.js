@@ -1,5 +1,5 @@
-const CACHE_VERSION = 'panchang-pro-v13';
-const DATA_CACHE = 'panchang-data-v13';
+const CACHE_VERSION = 'panchang-pro-v14';
+const DATA_CACHE = 'panchang-data-v14';
 
 const APP_SHELL = [
   './',
@@ -7,6 +7,9 @@ const APP_SHELL = [
   './manifest.json',
   './data/backup.json',
   './data/kathas.json',
+  './data/samvatsara.json',
+  './data/teerth.json',
+  './data/gita.json',
   './assets/icons/icon.svg',
   './css/tokens.css',
   './css/layout.css',
@@ -14,6 +17,8 @@ const APP_SHELL = [
   './css/android-native.css',
   './js/config.js',
   './js/astronomy.js',
+  './js/apiExtras.js',
+  './js/jyotish.js',
   './js/audio.js',
   './js/qr.js',
   './js/kathas.js',

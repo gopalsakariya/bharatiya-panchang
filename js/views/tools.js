@@ -1,16 +1,26 @@
 import { MONTH_SHORT_HI } from '../config.js';
 import { store } from '../store.js';
 import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
-import { getDayAstronomy } from '../astronomy.js';
+import { getDayAstronomy, getSamvatsaraInfo } from '../astronomy.js';
+import {
+  NAKSHATRA_LIST,
+  calculateJanmaKundli,
+  calculateAshtakootaMilan
+} from '../jyotish.js';
+import { isDronePlaying, toggleTanpuraDrone } from '../audio.js';
+import {
+  searchGlobalLocations,
+  loadOfflineGitaBundle,
+  fetchGitaVerse
+} from '../apiExtras.js';
 import { loadKathas, openKathaReader } from '../kathas.js';
-import { speakCustomText, stopSpeaking, isSpeaking } from '../voice.js';
+import { speakCustomText } from '../voice.js';
 import {
   escapeHtml,
   formatDigits,
   formatGregorianFullHi,
   formatGregorianShort,
   daysBetweenISO,
-  parseLocalISO,
   getLocalTodayISO,
   showToast,
   refreshIcons
@@ -22,8 +32,11 @@ const PRESET_MANTRAS = [
   'श्री राम जय राम जय जय राम',
   'ॐ गं गणपतये नमः',
   'हरे कृष्ण हरे राम',
-  'ॐ भूर्भुवः स्वः (गायत्री मंत्र)'
+  'ॐ भूर्भुवः स्वः (गायत्री मंत्र)',
+  'ॐ श्री महालक्ष्म्यै नमः'
 ];
+
+const MALA_TARGETS = [11, 21, 51, 108, 1008];
 
 const MUHURAT_ACTIVITIES = [
   { id: 'griha', label: 'गृह प्रवेश / भूमि पूजन', goodTithis: ['2', '3', '5', '7', '10', '11', '12', '13', '15'] },
@@ -46,8 +59,10 @@ function buildSankalpaText(row, astro, { gotra = 'कश्यप', name = 'य�
   const paksha = tithiNum <= 15 ? 'शुक्लपक्षे' : 'कृष्णपक्षे';
   const ayana = astro.suryaRashi.index >= 10 || astro.suryaRashi.index <= 3 ? 'उत्तरायणे' : 'दक्षिणायने';
   const city = store.location?.name || 'भारतवर्षे';
+  const samvatsara = getSamvatsaraInfo(row.vikramYear);
+  const samvatsaraPart = samvatsara.nameHi ? `${samvatsara.nameHi} नाम संवत्सरे, ` : '';
 
-  return `ॐ विष्णुर्विष्णुर्विष्णुः। श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य ब्रह्मणो द्वितीये परार्धे श्रीश्वेतवाराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे जम्बूद्वीपे भरतखण्डे भारतवर्षे आर्यावर्तैकदेशान्तर्गते ${city} क्षेत्रे विक्रम संवत् ${row.vikramYear} (कलियुग वर्ष ${row.kaliYuga}), ${ayana}, ${row.ritu || 'पुण्य'} ऋतौ, महामांगल्यप्रद ${row.monthHi} मासे, ${paksha}, शुभ ${row.tithi} तिथौ, ${row.weekday || 'शुभ'} वासरे, ${astro.nakshatra.nameHi} नक्षत्रे, ${astro.yoga.nameHi} योगे, ${astro.karana.nameHi} करणे, ${astro.chandraRashi.nameHi} राशिस्थिते चन्द्रे, अहं ${gotra} गोत्रोत्पन्नः ${name} शर्मा/वर्मा/गुप्तः मम आत्मनः श्रुतिस्मृतिपुराणोक्त फलप्राप्त्यर्थं तथा ${sankalpaGoal} निमित्तं अद्य पूजनं / जपं / व्रतं अहं करिष्ये॥`;
+  return `ॐ विष्णुर्विष्णुर्विष्णुः। श्रीमद्भगवतो महापुरुषस्य विष्णोराज्ञया प्रवर्तमानस्य अद्य ब्रह्मणो द्वितीये परार्धे श्रीश्वेतवाराहकल्पे वैवस्वतमन्वन्तरे अष्टाविंशतितमे कलियुगे कलिप्रथमचरणे जम्बूद्वीपे भरतखण्डे भारतवर्षे आर्यावर्तैकदेशान्तर्गते ${city} क्षेत्रे विक्रम संवत् ${row.vikramYear} (कलियुग वर्ष ${row.kaliYuga}), ${samvatsaraPart}${ayana}, ${row.ritu || 'पुण्य'} ऋतौ, महामांगल्यप्रद ${row.monthHi} मासे, ${paksha}, शुभ ${row.tithi} तिथौ, ${row.weekday || 'शुभ'} वासरे, ${astro.nakshatra.nameHi} नक्षत्रे, ${astro.yoga.nameHi} योगे, ${astro.karana.nameHi} करणे, ${astro.chandraRashi.nameHi} राशिस्थिते चन्द्रे, अहं ${gotra} गोत्रोत्पन्नः ${name} शर्मा/वर्मा/गुप्तः मम आत्मनः श्रुतिस्मृतिपुराणोक्त फलप्राप्त्यर्थं तथा ${sankalpaGoal} निमित्तं अद्य पूजनं / जपं / व्रतं अहं करिष्ये॥`;
 }
 
 export function renderTools(container, { openDayModal, navigate }) {
@@ -76,7 +91,18 @@ export function renderTools(container, { openDayModal, navigate }) {
     .map((t) => `<option value="${t.id}">${escapeHtml(t.label)}</option>`)
     .join('');
 
+  const nakOptionsHtml = NAKSHATRA_LIST.map(
+    (name, idx) => `<option value="${idx}">${escapeHtml(name)}</option>`
+  ).join('');
+
+  const padaOptionsHtml = [1, 2, 3, 4]
+    .map((p) => `<option value="${p}">पद ${escapeHtml(formatDigits(p, d))}</option>`)
+    .join('');
+
   const mala = personal.mala;
+  const targetBeads = Number(mala.targetBeads) || 108;
+  const droneActive = isDronePlaying();
+  const jp = personal.janmaProfile;
 
   // Build 12-week (84-day) Habit Heatmap data
   const heatmapDays = [];
@@ -92,13 +118,16 @@ export function renderTools(container, { openDayModal, navigate }) {
 
   container.innerHTML = `
     <div class="stack-md">
-      <!-- ROW 1: 108 JAP MALA (WITH WEB AUDIO TEMPLE BELL) + SHUBH MUHURAT FINDER -->
+      <!-- ROW 1: JAP MALA (WITH TEMPLE BELL + TANPURA/OM DRONE + TARGETS) & SHUBH MUHURAT FINDER -->
       <section class="grid-2">
-        <!-- 1. 108-Bead Jap Mala Counter -->
+        <!-- 1. Jap Mala Counter -->
         <div class="card stack-sm">
           <div class="section-header" style="margin-bottom:2px;">
-            <h2 class="section-title"><i data-lucide="circle-dot"></i> १०८ जप माला काउंटर</h2>
+            <h2 class="section-title"><i data-lucide="circle-dot"></i> जप माला एवं नाद साधना</h2>
             <div style="display:flex; gap:6px; align-items:center;">
+              <button type="button" class="btn btn-sm ${droneActive ? 'btn-primary' : 'btn-soft'}" id="malaDroneToggleBtn" style="padding:5px 10px; font-size:0.76rem;" title="तानपुरा व ॐ श्रुति नाद चालू/बंद">
+                <i data-lucide="music"></i> ${droneActive ? 'ॐ नाद चालू' : 'ॐ नाद'}
+              </button>
               <button type="button" class="icon-btn" id="malaSoundToggleBtn" style="width:34px; height:34px;" title="मंदिर घंटी व मनका ध्वनि चालू/बंद">
                 <i data-lucide="${mala.soundEnabled ? 'volume-2' : 'volume-x'}"></i>
               </button>
@@ -106,16 +135,23 @@ export function renderTools(container, { openDayModal, navigate }) {
             </div>
           </div>
 
-          <select id="malaMantraSelect" class="select-input" aria-label="मंत्र चुनें">
-            ${PRESET_MANTRAS.map(
-              (m) => `<option value="${escapeHtml(m)}" ${mala.mantra === m ? 'selected' : ''}>${escapeHtml(m)}</option>`
-            ).join('')}
-          </select>
+          <div style="display:grid; grid-template-columns:1.4fr 0.8fr; gap:8px;">
+            <select id="malaMantraSelect" class="select-input" aria-label="मंत्र चुनें">
+              ${PRESET_MANTRAS.map(
+                (m) => `<option value="${escapeHtml(m)}" ${mala.mantra === m ? 'selected' : ''}>${escapeHtml(m)}</option>`
+              ).join('')}
+            </select>
+            <select id="malaTargetSelect" class="select-input" aria-label="मनका लक्ष्य">
+              ${MALA_TARGETS.map(
+                (t) => `<option value="${t}" ${targetBeads === t ? 'selected' : ''}>${escapeHtml(formatDigits(t, d))} मनके</option>`
+              ).join('')}
+            </select>
+          </div>
 
           <div class="mala-widget" style="padding:10px 0;">
             <button type="button" class="mala-tap-ring" id="malaTapBtn" aria-label="मनका गिनें">
               <span class="mala-count-num" id="malaBeadCount">${escapeHtml(formatDigits(mala.beads, d))}</span>
-              <span class="mala-count-sub">/ ${escapeHtml(formatDigits(108, d))} मनके</span>
+              <span class="mala-count-sub" id="malaTargetLabel">/ ${escapeHtml(formatDigits(targetBeads, d))} मनके</span>
             </button>
 
             <div class="detail-kv-grid" style="width:100%;">
@@ -161,9 +197,85 @@ export function renderTools(container, { openDayModal, navigate }) {
         </div>
       </section>
 
-      <!-- ROW 2: LIVE PUJA SANKALPA GENERATOR + OFFLINE VRAT KATHA & STOTRA LIBRARY -->
+      <!-- ROW 2: JANMA RASHI & NAKSHATRA CALCULATOR + 36-GUNA ASHTAKOOTA KUNDLI MILAN -->
       <section class="grid-2">
-        <!-- 3. Live Puja Sankalpa Generator -->
+        <!-- 3. Janma Rashi & Nakshatra Calculator -->
+        <div class="card stack-sm">
+          <div class="section-header" style="margin-bottom:2px;">
+            <h2 class="section-title"><i data-lucide="moon-star"></i> जन्म राशि व नक्षत्र गणक</h2>
+            ${jp.enabled ? `<span class="badge badge-good">प्रोफ़ाइल सक्रिय ✓</span>` : '<span class="badge">ताराबल हेतु</span>'}
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-secondary);">
+            जन्म दिनांक, समय व स्थान भरें — अपनी जन्म राशि, नक्षत्र, गण, नाड़ी, योनि जानें और दैनिक ताराबल सक्रिय करें।
+          </p>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <input type="text" id="janmaNameInput" class="text-input" placeholder="आपका नाम (वैकल्पिक)" value="${escapeHtml(jp.name || '')}">
+            <div style="display:flex; gap:6px;">
+              <input type="text" id="janmaPlaceInput" class="text-input" placeholder="जन्म शहर खोजें..." value="${escapeHtml(jp.placeName || 'अहमदाबाद')}">
+              <button type="button" class="btn btn-sm btn-soft" id="janmaPlaceSearchBtn" title="शहर खोजें">
+                <i data-lucide="search"></i>
+              </button>
+            </div>
+          </div>
+
+          <div id="janmaPlaceResults" class="chip-row hidden"></div>
+
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+            <div class="dropdown-field">
+              <label class="dropdown-label" for="janmaDateInput">जन्म दिनांक</label>
+              <input type="date" id="janmaDateInput" class="text-input" value="${escapeHtml(jp.birthDate || '1995-01-01')}">
+            </div>
+            <div class="dropdown-field">
+              <label class="dropdown-label" for="janmaTimeInput">जन्म समय (IST)</label>
+              <input type="time" id="janmaTimeInput" class="text-input" value="${escapeHtml(jp.birthTime || '12:00')}">
+            </div>
+          </div>
+
+          <div id="janmaResultBox"></div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-primary btn-sm" id="saveJanmaProfileBtn">
+              <i data-lucide="check-circle-2"></i> दैनिक ताराबल में सेव करें
+            </button>
+            ${
+              jp.enabled
+                ? `<button type="button" class="btn btn-sm" id="clearJanmaProfileBtn" style="color:var(--danger);">हटाएँ</button>`
+                : ''
+            }
+          </div>
+        </div>
+
+        <!-- 4. Ashtakoota 36-Guna Kundli Milan -->
+        <div class="card stack-sm">
+          <div class="section-header" style="margin-bottom:2px;">
+            <h2 class="section-title"><i data-lucide="heart-handshake"></i> अष्टकूट ३६ गुण मिलान</h2>
+            <span class="badge badge-festival">कुंडली मिलान</span>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-secondary);">
+            कन्या एवं वर के जन्म नक्षत्र और चरण चुनकर ३६ गुणों (वर्ण, वश्य, तारा, योनि, मैत्री, गण, भकूट, नाड़ी) की गणना करें।
+          </p>
+
+          <div class="grid-2" style="gap:8px;">
+            <div class="detail-kv stack-sm" style="gap:6px;">
+              <span class="detail-kv-label">कन्या (वधू) नक्षत्र व पद</span>
+              <select id="milanBrideNak" class="select-input" style="padding:8px 10px; font-size:0.88rem;">${nakOptionsHtml}</select>
+              <select id="milanBridePada" class="select-input" style="padding:8px 10px; font-size:0.88rem;">${padaOptionsHtml}</select>
+            </div>
+            <div class="detail-kv stack-sm" style="gap:6px;">
+              <span class="detail-kv-label">वर (दूल्हा) नक्षत्र व पद</span>
+              <select id="milanGroomNak" class="select-input" style="padding:8px 10px; font-size:0.88rem;">${nakOptionsHtml}</select>
+              <select id="milanGroomPada" class="select-input" style="padding:8px 10px; font-size:0.88rem;">${padaOptionsHtml}</select>
+            </div>
+          </div>
+
+          <div id="milanOutputBox"></div>
+        </div>
+      </section>
+
+      <!-- ROW 3: LIVE PUJA SANKALPA GENERATOR + 700-SHLOKA BHAGAVAD GITA EXPLORER -->
+      <section class="grid-2">
+        <!-- 5. Live Puja Sankalpa Generator -->
         <div class="card stack-sm">
           <div class="section-header" style="margin-bottom:2px;">
             <h2 class="section-title"><i data-lucide="scroll"></i> लाइव पूजा संकल्प जनरेटर</h2>
@@ -172,7 +284,7 @@ export function renderTools(container, { openDayModal, navigate }) {
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <input type="text" id="sankalpaGotraInput" class="text-input" placeholder="गोत्र (जैसे: कश्यप)" value="कश्यप">
-            <input type="text" id="sankalpaNameInput" class="text-input" placeholder="संकल्पकर्ता का नाम" value="यजमान">
+            <input type="text" id="sankalpaNameInput" class="text-input" placeholder="संकल्पकर्ता का नाम" value="${escapeHtml(jp.name || 'यजमान')}">
           </div>
           <input type="text" id="sankalpaGoalInput" class="text-input" placeholder="उद्देश्य" value="सपरिवार सुख-शांति, आरोग्य एवं समृद्धि">
 
@@ -188,22 +300,66 @@ export function renderTools(container, { openDayModal, navigate }) {
           </div>
         </div>
 
-        <!-- 4. Offline Vrat Katha, Aarti & Chalisa Library -->
+        <!-- 6. Complete 18-Adhyaya / 700-Shloka Bhagavad Gita Explorer -->
         <div class="card stack-sm">
           <div class="section-header" style="margin-bottom:2px;">
-            <h2 class="section-title"><i data-lucide="book-open"></i> व्रत कथा, आरती एवं चालीसा</h2>
-            <span class="badge badge-festival">ऑफलाइन संग्रह</span>
+            <h2 class="section-title"><i data-lucide="book-open-check"></i> श्रीमद्भगवद्गीता (७०० श्लोक)</h2>
+            <span class="badge badge-accent">१८ अध्याय</span>
           </div>
-          <p style="font-size:0.82rem; color:var(--text-secondary);">
-            एकादशी, सत्यनारायण, प्रदोष, संकष्टी चतुर्थी कथा, श्री गणेश आरती और हनुमान चालीसा।
-          </p>
-          <div class="festival-list" id="kathaLibraryList" style="max-height:310px; overflow-y:auto;"></div>
+
+          <div style="display:grid; grid-template-columns:1.3fr 0.7fr; gap:8px;">
+            <select id="gitaChapterSelect" class="select-input"></select>
+            <select id="gitaVerseSelect" class="select-input"></select>
+          </div>
+
+          <div id="gitaVerseDisplayBox" class="sankalpa-box" style="min-height:145px;">
+            श्लोक लोड हो रहा है...
+          </div>
+
+          <div style="display:flex; gap:8px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-soft btn-sm" id="gitaPrevVerseBtn">
+              <i data-lucide="chevron-left"></i> पिछला
+            </button>
+            <button type="button" class="btn btn-soft btn-sm" id="gitaNextVerseBtn">
+              अगला <i data-lucide="chevron-right"></i>
+            </button>
+            <button type="button" class="btn btn-sm" id="gitaExplorerListenBtn">
+              <i data-lucide="volume-2"></i> सुनें
+            </button>
+            <button type="button" class="btn btn-sm" id="gitaExplorerCopyBtn">
+              <i data-lucide="copy"></i> कॉपी
+            </button>
+          </div>
         </div>
       </section>
 
-      <!-- ROW 3: FAMILY TITHI MANAGER + TITHI AGE / INTERVAL CALCULATOR -->
+      <!-- ROW 4: OFFLINE VRAT KATHA & STOTRA LIBRARY + TEERTH & JYOTIRLINGA DIRECTORY -->
       <section class="grid-2">
-        <!-- 5. Family Tithi Tracker (Recurring Every Year) -->
+        <!-- 7. Offline Vrat Katha, Aarti, Chalisa & Stotra Library -->
+        <div class="card stack-sm">
+          <div class="section-header" style="margin-bottom:2px;">
+            <h2 class="section-title"><i data-lucide="book-open"></i> व्रत कथा, आरती, चालीसा व स्तोत्र</h2>
+            <span class="badge badge-festival">ऑफलाइन संग्रह</span>
+          </div>
+          <div class="festival-list" id="kathaLibraryList" style="max-height:320px; overflow-y:auto;"></div>
+        </div>
+
+        <!-- 8. Pilgrimage & 12 Jyotirlinga / Char Dham / Shakti Peetha Directory -->
+        <div class="card stack-sm">
+          <div class="section-header" style="margin-bottom:2px;">
+            <h2 class="section-title"><i data-lucide="landmark"></i> द्वादश ज्योतिर्लिंग एवं तीर्थ दर्शन</h2>
+            <span class="badge badge-accent">१-टैप पंचांग समय</span>
+          </div>
+          <p style="font-size:0.82rem; color:var(--text-secondary);">
+            किसी भी तीर्थ या ज्योतिर्लिंग पर टैप करें — उस पवित्र धाम का सूर्योदय व चौघड़िया तुरंत सक्रिय हो जाएगा।
+          </p>
+          <div class="festival-list" id="teerthDirectoryList" style="max-height:285px; overflow-y:auto;"></div>
+        </div>
+      </section>
+
+      <!-- ROW 5: FAMILY TITHI MANAGER + TITHI AGE / INTERVAL CALCULATOR -->
+      <section class="grid-2">
+        <!-- 9. Family Tithi Tracker -->
         <div class="card stack-sm">
           <div class="section-header" style="margin-bottom:2px;">
             <h2 class="section-title"><i data-lucide="heart"></i> परिवार तिथि प्रबंधक</h2>
@@ -232,7 +388,7 @@ export function renderTools(container, { openDayModal, navigate }) {
           <div class="festival-list" id="familyEventsList" style="max-height:220px; overflow-y:auto; margin-top:4px;"></div>
         </div>
 
-        <!-- 6. Tithi Age & Interval Calculator -->
+        <!-- 10. Tithi Age & Interval Calculator -->
         <div class="card stack-sm">
           <div class="section-header" style="margin-bottom:2px;">
             <h2 class="section-title"><i data-lucide="hourglass"></i> तिथि अंतराल एवं आयु गणक</h2>
@@ -257,9 +413,9 @@ export function renderTools(container, { openDayModal, navigate }) {
         </div>
       </section>
 
-      <!-- ROW 4: BIDIRECTIONAL DATE CONVERTERS -->
+      <!-- ROW 6: BIDIRECTIONAL DATE CONVERTERS -->
       <section class="grid-2">
-        <!-- 7. Gregorian to Hindu -->
+        <!-- 11. Gregorian to Hindu -->
         <div class="card stack-sm">
           <h2 class="section-title"><i data-lucide="arrow-right-left"></i> अंग्रेजी से हिन्दू तिथि</h2>
           <p style="font-size:0.84rem; color:var(--text-secondary);">कोई भी ग्रेगोरियन तारीख चुनें (${escapeHtml(minDate)} से ${escapeHtml(maxDate)})</p>
@@ -274,7 +430,7 @@ export function renderTools(container, { openDayModal, navigate }) {
           <div id="gregToHinduOutput"></div>
         </div>
 
-        <!-- 8. Hindu Month + Tithi to Gregorian -->
+        <!-- 12. Hindu Month + Tithi to Gregorian -->
         <div class="card stack-sm">
           <h2 class="section-title"><i data-lucide="calendar-search"></i> हिन्दू तिथि से अंग्रेजी तारीख</h2>
           <p style="font-size:0.84rem; color:var(--text-secondary);">माह और तिथि चुनकर सटीक अंग्रेजी दिनांक जानें</p>
@@ -294,7 +450,7 @@ export function renderTools(container, { openDayModal, navigate }) {
         </div>
       </section>
 
-      <!-- ROW 5: SADHANA & VRAT HABIT HEATMAP + EMBED WIDGET -->
+      <!-- ROW 7: SADHANA & VRAT HABIT HEATMAP + EMBED WIDGET -->
       <section class="card stack-sm">
         <div class="section-header" style="margin-bottom:2px;">
           <h2 class="section-title"><i data-lucide="flame"></i> साधना, जप एवं व्रत हीटमैप (पिछले १२ सप्ताह)</h2>
@@ -318,10 +474,10 @@ export function renderTools(container, { openDayModal, navigate }) {
         </div>
       </section>
 
-      <!-- ROW 6: ANNUAL YEAR MAP -->
+      <!-- ROW 8: 60-YEAR SAMVATSARA REFERENCE + ANNUAL YEAR MAP -->
       <section class="card stack-sm">
         <div class="section-header" style="margin-bottom:4px;">
-          <h2 class="section-title"><i data-lucide="map"></i> वार्षिक माह नक्शा (Year Map)</h2>
+          <h2 class="section-title"><i data-lucide="map"></i> वार्षिक माह नक्शा एवं ६० संवत्सर चक्र</h2>
           <div class="chip-row" id="yearFilterChips">
             ${years
               .map(
@@ -331,17 +487,28 @@ export function renderTools(container, { openDayModal, navigate }) {
               .join('')}
           </div>
         </div>
+        <div id="samvatsaraBannerSlot"></div>
         <div class="minimap-grid" id="toolsYearMap"></div>
       </section>
     </div>
   `;
 
-  // --- 1. Jap Mala Live Interactive Logic + Web Audio Temple Bell ---
+  // --- 1. Jap Mala + Temple Bell + Tanpura/Om Drone ---
   const beadEl = container.querySelector('#malaBeadCount');
+  const targetLabelEl = container.querySelector('#malaTargetLabel');
   const todayEl = container.querySelector('#malaTodayCount');
   const totalEl = container.querySelector('#malaTotalCount');
   const streakEl = container.querySelector('#malaStreakBadge');
   const soundBtn = container.querySelector('#malaSoundToggleBtn');
+  const droneBtn = container.querySelector('#malaDroneToggleBtn');
+
+  droneBtn?.addEventListener('click', () => {
+    const active = toggleTanpuraDrone();
+    droneBtn.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-soft'}`;
+    droneBtn.innerHTML = `<i data-lucide="music"></i> ${active ? 'ॐ नाद चालू' : 'ॐ नाद'}`;
+    refreshIcons(droneBtn);
+    showToast(active ? 'तानपुरा एवं ॐ श्रुति नाद प्रारंभ' : 'ॐ नाद बंद किया गया');
+  });
 
   soundBtn?.addEventListener('click', () => {
     const enabled = personal.toggleMalaSound();
@@ -355,6 +522,13 @@ export function renderTools(container, { openDayModal, navigate }) {
     showToast(`मंत्र चुना गया: ${e.target.value}`);
   });
 
+  container.querySelector('#malaTargetSelect')?.addEventListener('change', (e) => {
+    const val = Number(e.target.value) || 108;
+    personal.setMalaTarget(val);
+    beadEl.textContent = formatDigits(personal.mala.beads, d);
+    if (targetLabelEl) targetLabelEl.textContent = `/ ${formatDigits(val, d)} मनके`;
+  });
+
   container.querySelector('#malaTapBtn')?.addEventListener('click', () => {
     const state = personal.incrementBead();
     beadEl.textContent = formatDigits(state.beads, d);
@@ -362,7 +536,7 @@ export function renderTools(container, { openDayModal, navigate }) {
     totalEl.textContent = formatDigits(state.totalMalas, d);
     streakEl.textContent = `🔥 ${formatDigits(state.streak || 0, d)} दिन`;
     if (state.completedMala) {
-      showToast('🔔 १ माला (१०८ जप) पूर्ण हुई!');
+      showToast(`🔔 १ माला (${formatDigits(state.targetBeads, d)} जप) पूर्ण हुई!`);
     }
   });
 
@@ -391,7 +565,7 @@ export function renderTools(container, { openDayModal, navigate }) {
     const matches = pool
       .map((r) => {
         const tithis = String(r.tithi || '').split(',').map((t) => t.trim());
-        if (tithis.includes('30') || tithis.includes('14')) return null; // Exclude Amavasya & Chaturdashi
+        if (tithis.includes('30') || tithis.includes('14')) return null;
         if (!tithis.some((t) => act.goodTithis.includes(t))) return null;
 
         const astro = getDayAstronomy(r.isoDate, store.location.lat, store.location.lng);
@@ -438,7 +612,160 @@ export function renderTools(container, { openDayModal, navigate }) {
   mFilterSelect?.addEventListener('change', runMuhuratFinder);
   runMuhuratFinder();
 
-  // --- 3. Live Puja Sankalpa Generator ---
+  // --- 3. Janma Rashi & Nakshatra Calculator ---
+  let janmaLat = jp.lat ?? 23.0225;
+  let janmaLng = jp.lng ?? 72.5714;
+  let lastCalculatedKundli = null;
+
+  const jNameInp = container.querySelector('#janmaNameInput');
+  const jPlaceInp = container.querySelector('#janmaPlaceInput');
+  const jPlaceRes = container.querySelector('#janmaPlaceResults');
+  const jDateInp = container.querySelector('#janmaDateInput');
+  const jTimeInp = container.querySelector('#janmaTimeInput');
+  const jOutBox = container.querySelector('#janmaResultBox');
+
+  function updateJanmaCalc() {
+    if (!jDateInp || !jOutBox) return;
+    const res = calculateJanmaKundli(jDateInp.value, jTimeInp.value, janmaLng);
+    lastCalculatedKundli = res;
+
+    jOutBox.innerHTML = `
+      <div class="detail-kv-grid">
+        <div class="detail-kv">
+          <div class="detail-kv-label">जन्म राशि (चंद्र राशि)</div>
+          <div class="detail-kv-val" style="color:var(--accent);">${res.rashiEmoji} ${escapeHtml(res.rashiName)} (स्वामी: ${escapeHtml(res.rashiLord)})</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">जन्म नक्षत्र एवं चरण</div>
+          <div class="detail-kv-val">${escapeHtml(res.nakshatraName)} • पद ${escapeHtml(formatDigits(res.pada, d))}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">गण एवं नाड़ी</div>
+          <div class="detail-kv-val">${escapeHtml(res.gana)} • ${escapeHtml(res.nadi)}</div>
+        </div>
+        <div class="detail-kv">
+          <div class="detail-kv-label">योनि एवं वश्य</div>
+          <div class="detail-kv-val">${escapeHtml(res.yoni)} • ${escapeHtml(res.vashya)}</div>
+        </div>
+      </div>
+    `;
+  }
+
+  container.querySelector('#janmaPlaceSearchBtn')?.addEventListener('click', async () => {
+    const q = jPlaceInp.value.trim();
+    if (q.length < 2) return;
+    jPlaceRes.classList.remove('hidden');
+    jPlaceRes.innerHTML = `<span class="badge">खोज रहा है...</span>`;
+    const places = await searchGlobalLocations(q, 5);
+    if (places.length === 0) {
+      jPlaceRes.innerHTML = `<span class="badge">कोई शहर नहीं मिला</span>`;
+      return;
+    }
+    jPlaceRes.innerHTML = places
+      .map(
+        (p, idx) =>
+          `<button type="button" class="chip" data-jplace-idx="${idx}">${escapeHtml(p.name)}</button>`
+      )
+      .join('');
+    jPlaceRes.querySelectorAll('[data-jplace-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = places[Number(btn.dataset.jplaceIdx)];
+        janmaLat = chosen.lat;
+        janmaLng = chosen.lng;
+        jPlaceInp.value = chosen.name;
+        jPlaceRes.classList.add('hidden');
+        updateJanmaCalc();
+      });
+    });
+  });
+
+  jDateInp?.addEventListener('change', updateJanmaCalc);
+  jTimeInp?.addEventListener('change', updateJanmaCalc);
+  updateJanmaCalc();
+
+  container.querySelector('#saveJanmaProfileBtn')?.addEventListener('click', () => {
+    if (!lastCalculatedKundli) return;
+    personal.setJanmaProfile({
+      name: jNameInp.value.trim(),
+      birthDate: jDateInp.value,
+      birthTime: jTimeInp.value,
+      placeName: jPlaceInp.value.trim() || 'भारत',
+      lat: janmaLat,
+      lng: janmaLng,
+      nakshatraIndex: lastCalculatedKundli.nakshatraIndex,
+      nakshatraName: lastCalculatedKundli.nakshatraName,
+      pada: lastCalculatedKundli.pada,
+      rashiIndex: lastCalculatedKundli.rashiIndex,
+      rashiName: lastCalculatedKundli.rashiName
+    });
+    showToast(`जन्म राशि (${lastCalculatedKundli.rashiName}) व नक्षत्र (${lastCalculatedKundli.nakshatraName}) सेव हुए!`);
+    renderTools(container, { openDayModal, navigate });
+    refreshIcons(container);
+  });
+
+  container.querySelector('#clearJanmaProfileBtn')?.addEventListener('click', () => {
+    personal.clearJanmaProfile();
+    showToast('जन्म प्रोफ़ाइल हटाई गई');
+    renderTools(container, { openDayModal, navigate });
+    refreshIcons(container);
+  });
+
+  // --- 4. Ashtakoota 36-Guna Kundli Milan ---
+  const bNakSel = container.querySelector('#milanBrideNak');
+  const bPadaSel = container.querySelector('#milanBridePada');
+  const gNakSel = container.querySelector('#milanGroomNak');
+  const gPadaSel = container.querySelector('#milanGroomPada');
+  const milanOut = container.querySelector('#milanOutputBox');
+
+  if (jp.enabled && bNakSel && bPadaSel) {
+    bNakSel.value = String(jp.nakshatraIndex || 0);
+    bPadaSel.value = String(jp.pada || 1);
+  }
+  if (gNakSel) gNakSel.value = '3'; // Rohini default
+
+  function updateMilan() {
+    if (!bNakSel || !milanOut) return;
+    const res = calculateAshtakootaMilan(
+      Number(bNakSel.value),
+      Number(bPadaSel.value),
+      Number(gNakSel.value),
+      Number(gPadaSel.value)
+    );
+
+    const scoreColor = res.total >= 24 ? 'var(--success)' : res.total >= 18 ? 'var(--accent)' : 'var(--danger)';
+
+    milanOut.innerHTML = `
+      <div class="detail-kv stack-sm" style="gap:8px; border-left:4px solid ${scoreColor};">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px;">
+          <strong style="font-size:1.15rem; color:${scoreColor};">
+            कुल गुण: ${formatDigits(res.total, d)} / ${formatDigits(36, d)}
+          </strong>
+          <span class="badge">${escapeHtml(res.verdict)}</span>
+        </div>
+        <div style="font-size:0.78rem; color:var(--text-secondary);">
+          कन्या राशि: <strong>${escapeHtml(res.brideRashi)}</strong> • वर राशि: <strong>${escapeHtml(res.groomRashi)}</strong>
+          ${res.nadiDosha ? ' • <span style="color:var(--danger); font-weight:700;">⚠ नाड़ी दोष</span>' : ''}
+          ${res.bhakootDosha ? ' • <span style="color:var(--danger); font-weight:700;">⚠ भकूट दोष</span>' : ''}
+        </div>
+        <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; font-size:0.76rem;">
+          ${res.kootas
+            .map(
+              (k) =>
+                `<div style="background:var(--bg-surface); padding:5px 6px; border-radius:8px; text-align:center; border:1px solid var(--border-subtle);">
+                   <div style="color:var(--text-muted);">${escapeHtml(k.name)}</div>
+                   <strong>${formatDigits(k.score, d)}/${formatDigits(k.max, d)}</strong>
+                 </div>`
+            )
+            .join('')}
+        </div>
+      </div>
+    `;
+  }
+
+  [bNakSel, bPadaSel, gNakSel, gPadaSel].forEach((el) => el?.addEventListener('change', updateMilan));
+  updateMilan();
+
+  // --- 5. Live Puja Sankalpa Generator ---
   const gotraInp = container.querySelector('#sankalpaGotraInput');
   const nameInp = container.querySelector('#sankalpaNameInput');
   const goalInp = container.querySelector('#sankalpaGoalInput');
@@ -486,7 +813,110 @@ export function renderTools(container, { openDayModal, navigate }) {
     }
   });
 
-  // --- 4. Offline Vrat Katha, Aarti & Chalisa Library ---
+  // --- 6. 700-Shloka Bhagavad Gita Explorer ---
+  const gitaChSel = container.querySelector('#gitaChapterSelect');
+  const gitaVerSel = container.querySelector('#gitaVerseSelect');
+  const gitaDisplayBox = container.querySelector('#gitaVerseDisplayBox');
+  let activeGitaBundle = null;
+  let activeShlokaObj = null;
+
+  loadOfflineGitaBundle().then((bundle) => {
+    activeGitaBundle = bundle;
+    if (!gitaChSel || !gitaVerSel) return;
+
+    gitaChSel.innerHTML = bundle.chapterCounts
+      .map(
+        (cnt, idx) =>
+          `<option value="${idx + 1}" ${idx === 1 ? 'selected' : ''}>अध्याय ${formatDigits(idx + 1, d)}: ${escapeHtml(bundle.chapterNamesHi?.[idx] || '')}</option>`
+      )
+      .join('');
+
+    const populateVerses = (chNum, defaultVerse = 1) => {
+      const total = bundle.chapterCounts[chNum - 1] || 20;
+      gitaVerSel.innerHTML = Array.from({ length: total }, (_, i) => i + 1)
+        .map(
+          (v) =>
+            `<option value="${v}" ${v === defaultVerse ? 'selected' : ''}>श्लोक ${formatDigits(v, d)}</option>`
+        )
+        .join('');
+    };
+
+    const loadSelectedVerse = async () => {
+      const ch = Number(gitaChSel.value) || 2;
+      const sl = Number(gitaVerSel.value) || 47;
+      gitaDisplayBox.textContent = 'श्लोक लोड हो रहा है...';
+      const data = await fetchGitaVerse(ch, sl);
+      activeShlokaObj = data;
+      if (!data) {
+        gitaDisplayBox.textContent = 'श्लोक उपलब्ध नहीं है।';
+        return;
+      }
+      gitaDisplayBox.innerHTML = `
+        <div style="font-weight:700; color:var(--accent); margin-bottom:8px; white-space:pre-line;">${escapeHtml(data.slok)}</div>
+        <div style="font-size:0.88rem; color:var(--text-secondary);"><strong>भावार्थ:</strong> ${escapeHtml(data.hindi)}</div>
+      `;
+    };
+
+    populateVerses(2, 47);
+    loadSelectedVerse();
+
+    gitaChSel.addEventListener('change', () => {
+      populateVerses(Number(gitaChSel.value), 1);
+      loadSelectedVerse();
+    });
+
+    gitaVerSel.addEventListener('change', loadSelectedVerse);
+
+    container.querySelector('#gitaPrevVerseBtn')?.addEventListener('click', () => {
+      const cur = Number(gitaVerSel.value) || 1;
+      if (cur > 1) {
+        gitaVerSel.value = String(cur - 1);
+        loadSelectedVerse();
+      }
+    });
+
+    container.querySelector('#gitaNextVerseBtn')?.addEventListener('click', () => {
+      const ch = Number(gitaChSel.value) || 2;
+      const maxV = activeGitaBundle?.chapterCounts?.[ch - 1] || 20;
+      const cur = Number(gitaVerSel.value) || 1;
+      if (cur < maxV) {
+        gitaVerSel.value = String(cur + 1);
+        loadSelectedVerse();
+      }
+    });
+  });
+
+  const gitaListenBtn = container.querySelector('#gitaExplorerListenBtn');
+  gitaListenBtn?.addEventListener('click', () => {
+    if (!activeShlokaObj) return;
+    const started = speakCustomText(`${activeShlokaObj.slok}। भावार्थ: ${activeShlokaObj.hindi}`, {
+      onEnd: () => {
+        gitaListenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+        refreshIcons(gitaListenBtn);
+      }
+    });
+    if (started) {
+      gitaListenBtn.innerHTML = '<i data-lucide="square"></i> रोकें';
+      refreshIcons(gitaListenBtn);
+    } else {
+      gitaListenBtn.innerHTML = '<i data-lucide="volume-2"></i> सुनें';
+      refreshIcons(gitaListenBtn);
+    }
+  });
+
+  container.querySelector('#gitaExplorerCopyBtn')?.addEventListener('click', async () => {
+    if (!activeShlokaObj) return;
+    try {
+      await navigator.clipboard.writeText(
+        `श्रीमद्भगवद्गीता (अध्याय ${activeShlokaObj.chapter}, श्लोक ${activeShlokaObj.verse})\n\n${activeShlokaObj.slok}\n\nभावार्थ: ${activeShlokaObj.hindi}`
+      );
+      showToast('श्लोक कॉपी किया गया');
+    } catch {
+      showToast('कॉपी करने में त्रुटि');
+    }
+  });
+
+  // --- 7. Offline Vrat Katha, Aarti & Chalisa Library ---
   const kathaListEl = container.querySelector('#kathaLibraryList');
   loadKathas().then((kathas) => {
     if (!kathaListEl) return;
@@ -517,7 +947,45 @@ export function renderTools(container, { openDayModal, navigate }) {
     });
   });
 
-  // --- 5. Family Tithi List & Form ---
+  // --- 8. Pilgrimage & 12 Jyotirlinga Directory ---
+  const teerthListEl = container.querySelector('#teerthDirectoryList');
+  fetch('./data/teerth.json')
+    .then((r) => (r.ok ? r.json() : []))
+    .then((places) => {
+      if (!teerthListEl || !Array.isArray(places)) return;
+      teerthListEl.innerHTML = places
+        .map(
+          (p, idx) => `
+          <button type="button" class="festival-item" style="border-left-color:var(--accent); padding:10px 12px;" data-teerth-idx="${idx}">
+            <div class="festival-info">
+              <div class="festival-title" style="font-size:0.92rem;">${escapeHtml(p.nameHi)}</div>
+              <div class="festival-meta">${escapeHtml(p.state)} • ${escapeHtml(p.note)}</div>
+            </div>
+            <span class="badge badge-accent">${escapeHtml(p.category)}</span>
+          </button>
+        `
+        )
+        .join('');
+
+      teerthListEl.querySelectorAll('[data-teerth-idx]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const p = places[Number(btn.dataset.teerthIdx)];
+          if (!p) return;
+          store.setLocation({
+            id: `teerth_${p.id}`,
+            name: p.nameHi,
+            nameEn: p.state,
+            lat: p.lat,
+            lng: p.lng
+          });
+          showToast(`${p.nameHi} का पंचांग समय सक्रिय!`);
+          navigate('today');
+        });
+      });
+    })
+    .catch(() => {});
+
+  // --- 9. Family Tithi List & Form ---
   const famListEl = container.querySelector('#familyEventsList');
   const famCountBadge = container.querySelector('#familyCountBadge');
 
@@ -589,7 +1057,7 @@ export function renderTools(container, { openDayModal, navigate }) {
 
   renderFamilyList();
 
-  // --- 6. Tithi Age & Interval Calculator ---
+  // --- 10. Tithi Age & Interval Calculator ---
   const intStart = container.querySelector('#intervalStartInput');
   const intEnd = container.querySelector('#intervalEndInput');
   const intOut = container.querySelector('#intervalOutputBox');
@@ -621,7 +1089,7 @@ export function renderTools(container, { openDayModal, navigate }) {
   intEnd?.addEventListener('change', runIntervalCalc);
   runIntervalCalc();
 
-  // --- 7. Converter: Gregorian -> Hindu ---
+  // --- 11. Converter: Gregorian -> Hindu ---
   const gregInput = container.querySelector('#gregToHinduInput');
   const gregOut = container.querySelector('#gregToHinduOutput');
 
@@ -665,7 +1133,7 @@ export function renderTools(container, { openDayModal, navigate }) {
   gregInput.addEventListener('change', runGregToHindu);
   runGregToHindu();
 
-  // --- 8. Converter: Hindu -> Gregorian ---
+  // --- 12. Converter: Hindu -> Gregorian ---
   const mSelect = container.querySelector('#hinduMonthInput');
   const tInput = container.querySelector('#hinduTithiInput');
   const hOut = container.querySelector('#hinduToGregOutput');
@@ -714,13 +1182,37 @@ export function renderTools(container, { openDayModal, navigate }) {
   tInput.addEventListener('input', runHinduToGreg);
   runHinduToGreg();
 
-  // --- 9. Widget Builder Link ---
+  // --- 13. Widget Builder Link ---
   container.querySelector('#openWidgetBuilderBtn')?.addEventListener('click', () => navigate('widget'));
 
-  // --- 10. Annual Year Map ---
+  // --- 14. Annual Year Map + 60-Year Samvatsara Details ---
   const mapEl = container.querySelector('#toolsYearMap');
+  const samvatsaraSlot = container.querySelector('#samvatsaraBannerSlot');
+
+  let samvatsaraCycleData = null;
+  fetch('./data/samvatsara.json')
+    .then((r) => (r.ok ? r.json() : null))
+    .then((data) => {
+      samvatsaraCycleData = data;
+      renderYearMap(selectedYear);
+    })
+    .catch(() => {});
 
   function renderYearMap(yearStr) {
+    const info = getSamvatsaraInfo(yearStr);
+    const cycleMeta = samvatsaraCycleData?.cycle?.find((c) => c.num === info.num);
+
+    if (samvatsaraSlot && info.nameHi) {
+      samvatsaraSlot.innerHTML = `
+        <div class="detail-kv" style="border-left:4px solid var(--accent); margin-bottom:6px;">
+          <div class="detail-kv-label">विक्रम संवत ${escapeHtml(formatDigits(yearStr, d))} • ६० संवत्सर चक्र (क्रम ${formatDigits(info.num, d)}/६०)</div>
+          <div class="detail-kv-val" style="color:var(--accent);">
+            ${escapeHtml(info.nameHi)} संवत्सर ${cycleMeta ? `• अधिपति: ${escapeHtml(cycleMeta.deity)} • फल: ${escapeHtml(cycleMeta.trait)}` : ''}
+          </div>
+        </div>
+      `;
+    }
+
     const yearMonths = store.months.filter((m) => m.year === yearStr);
     mapEl.innerHTML = yearMonths
       .map(

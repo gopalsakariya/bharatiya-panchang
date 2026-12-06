@@ -2,6 +2,8 @@ import { UI_STRINGS } from './config.js';
 import { store } from './store.js';
 import { personal, FAMILY_EVENT_TYPES } from './personal.js';
 import { getDayAstronomy, formatTimeIST, formatRange } from './astronomy.js';
+import { getPersonalDailyScore } from './jyotish.js';
+import { getOnThisDayEvents } from './apiExtras.js';
 import { openPosterEditor } from './shareCard.js';
 import { getMatchingKathasForRow, openKathaReader } from './kathas.js';
 import { speakDayPanchang, stopSpeaking, isSpeaking } from './voice.js';
@@ -80,7 +82,6 @@ export function renderCurrentRoute() {
   const main = document.getElementById('appMain');
   if (!main) return;
 
-  // Update active nav indicators
   document.querySelectorAll('[data-route]').forEach((el) => {
     const isActive = el.dataset.route === activeRouteId;
     el.classList.toggle('active', isActive);
@@ -91,7 +92,6 @@ export function renderCurrentRoute() {
     }
   });
 
-  // Update topbar with uniform 2-row Tithi + Vikram Samvat & Kali Yuga Year
   const titleEl = document.getElementById('topBarTitle');
   const subEl = document.getElementById('topBarSubtitle');
 
@@ -143,9 +143,6 @@ export function renderCurrentRoute() {
   }
 }
 
-/**
- * Compute Ekadashi Parana (next morning Dwadashi fast-breaking window)
- */
 function getEkadashiParanaInfo(row, astro, useDev) {
   const isEkadashi =
     String(row.tithi || '').split(',').map((t) => t.trim()).includes('11') ||
@@ -159,7 +156,7 @@ function getEkadashiParanaInfo(row, astro, useDev) {
 
 /**
  * Dedicated Festival Information Popup
- * Shows full festival details + ONLY that month's festival list (no filters, no multi-year dump)
+ * Shows full festival details + ONLY that month's festival list
  */
 export function openFestivalModal(row) {
   if (!row) return;
@@ -217,7 +214,6 @@ export function openFestivalModal(row) {
        </div>`
     : '';
 
-  // Only show festivals of this single Hindu month (no filters, no past/future years)
   const monthObj = store.getMonth(row.monthIndex);
   const monthFestivals = monthObj ? monthObj.rows.filter((r) => r.hasFestival) : [];
 
@@ -317,7 +313,6 @@ export function openFestivalModal(row) {
     </button>
   `;
 
-  // Inject matching Vrat Katha button asynchronously if available
   getMatchingKathasForRow(row).then((kathas) => {
     const slot = bodyEl.querySelector('#festModalKathaSlot');
     if (slot && kathas.length > 0) {
@@ -328,7 +323,6 @@ export function openFestivalModal(row) {
     }
   });
 
-  // Clicking any festival in this month switches the popup to that festival
   bodyEl.querySelectorAll('[data-occ-row-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetOcc = store.rows[Number(btn.dataset.occRowId)];
@@ -397,6 +391,11 @@ export function openDayModal(row) {
   const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
   const paranaText = getEkadashiParanaInfo(row, astro, d);
 
+  const jp = personal.janmaProfile;
+  const personalScore = jp.enabled
+    ? getPersonalDailyScore(jp.nakshatraIndex, jp.rashiIndex, astro.nakshatra.index - 1, astro.chandraRashi.index - 1)
+    : null;
+
   monthBadge.textContent = row.monthHi;
   title.textContent = `${row.monthHi} • तिथि ${formatDigits(row.tithi, d)}`;
   if (samvatLine) {
@@ -420,6 +419,15 @@ export function openDayModal(row) {
            ${astro.isBhadra ? '<span class="badge badge-bad">⚠ भद्रा (विष्टि करण)</span>' : ''}
          </div>`
       : '';
+
+  const personalScoreHtml = personalScore
+    ? `<div class="detail-kv" style="border-left:4px solid ${personalScore.isOverallFavorable ? 'var(--success)' : 'var(--warning)'};">
+         <div class="detail-kv-label">आपका व्यक्तिगत ताराबल व चंद्रबल (${escapeHtml(jp.nakshatraName)} / ${escapeHtml(jp.rashiName)})</div>
+         <div class="detail-kv-val" style="font-size:0.9rem;">
+           ${escapeHtml(personalScore.taraName)} (${personalScore.taraAuspicious ? 'अनुकूल' : 'सावधानी'}) • चंद्र ${formatDigits(personalScore.chandraHouse, d)}वाँ भाव (${personalScore.chandraAuspicious ? 'शुभ' : 'मध्यम'})
+         </div>
+       </div>`
+    : '';
 
   const notesHtml = row.hasFestival
     ? `<div class="dialog-notes-box">
@@ -453,6 +461,7 @@ export function openDayModal(row) {
 
   body.innerHTML = `
     ${alertsHtml}
+    ${personalScoreHtml}
 
     ${
       paranaText
@@ -473,19 +482,20 @@ export function openDayModal(row) {
         <div class="detail-kv-val">${escapeHtml(astro.karana.nameHi)} • ${astro.chandraRashi.emoji} ${escapeHtml(astro.chandraRashi.nameHi)}</div>
       </div>
       <div class="detail-kv">
-        <div class="detail-kv-label">सूर्योदय / सूर्यास्त (${escapeHtml(store.location.name)})</div>
-        <div class="detail-kv-val">${escapeHtml(formatTimeIST(astro.sunrise, d))} • ${escapeHtml(formatTimeIST(astro.sunset, d))}</div>
+        <div class="detail-kv-label">ब्रह्म मुहूर्त / सूर्योदय</div>
+        <div class="detail-kv-val" style="font-size:0.86rem;">${escapeHtml(formatRange(astro.brahmaMuhurta.start, astro.brahmaMuhurta.end, d))} / ${escapeHtml(formatTimeIST(astro.sunrise, d))}</div>
       </div>
       <div class="detail-kv">
-        <div class="detail-kv-label">अभिजित / राहुकाल</div>
-        <div class="detail-kv-val" style="font-size:0.84rem;">
-          ${astro.abhijit.isWednesday ? 'बुधवार' : escapeHtml(formatRange(astro.abhijit.start, astro.abhijit.end, d))} / ${escapeHtml(formatRange(astro.rahuKaal.start, astro.rahuKaal.end, d))}
-        </div>
+        <div class="detail-kv-label">दिशा शूल (यात्रा विचार)</div>
+        <div class="detail-kv-val" style="font-size:0.86rem;">${escapeHtml(astro.dishaShool.dir)}</div>
       </div>
     </div>
 
     ${notesHtml}
     ${familyHtml}
+
+    <!-- Asynchronous Wikimedia "On This Day in History" Slot -->
+    <div id="dayModalHistorySlot"></div>
 
     <!-- Personal Note Editor -->
     <div class="detail-kv stack-sm" style="gap:8px;">
@@ -534,6 +544,23 @@ export function openDayModal(row) {
         openKathaReader(kathas[0]);
       });
     }
+  });
+
+  // Inject Wikimedia "On This Day in History" asynchronously
+  getOnThisDayEvents(row.isoDate, 3).then((events) => {
+    const slot = body.querySelector('#dayModalHistorySlot');
+    if (!slot || events.length === 0) return;
+    slot.innerHTML = `
+      <div class="detail-kv stack-sm" style="gap:6px;">
+        <span class="detail-kv-label">इतिहास में आज (On This Day)</span>
+        ${events
+          .map(
+            (ev) =>
+              `<div style="font-size:0.82rem; color:var(--text-secondary);"><strong>${escapeHtml(formatDigits(ev.year, d))}:</strong> ${escapeHtml(ev.text)}</div>`
+          )
+          .join('')}
+      </div>
+    `;
   });
 
   body.querySelector('#modalOpenFestPopupBtn')?.addEventListener('click', () => {

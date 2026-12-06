@@ -1,6 +1,7 @@
 import { CONFIG, INDIAN_CITIES } from '../config.js';
 import { store } from '../store.js';
 import { personal } from '../personal.js';
+import { searchGlobalLocations } from '../apiExtras.js';
 import { canInstallPwa, triggerPwaInstall } from '../app.js';
 import { escapeHtml, formatDigits, showToast, refreshIcons } from '../utils.js';
 
@@ -53,26 +54,40 @@ export function renderSettings(container) {
   const installAvailable = canInstallPwa();
   const notifPrefs = personal.notifications;
   const notifTimeVal = `${String(notifPrefs.hour ?? 6).padStart(2, '0')}:${String(notifPrefs.minute ?? 0).padStart(2, '0')}`;
+  const mergedDatesCount = Object.keys(store.mergedEventsMap || {}).length;
 
-  const cityOptions = INDIAN_CITIES.map(
-    (c) =>
-      `<option value="${escapeHtml(c.id)}" ${store.location.id === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.nameEn)})</option>`
-  ).join('');
-
-  const isCustomGps = store.location.id === 'gps';
+  const isPresetCity = INDIAN_CITIES.some((c) => c.id === store.location.id);
+  const cityOptions = [
+    !isPresetCity
+      ? `<option value="custom_active" selected>📍 ${escapeHtml(store.location.name)}</option>`
+      : '',
+    ...INDIAN_CITIES.map(
+      (c) =>
+        `<option value="${escapeHtml(c.id)}" ${store.location.id === c.id ? 'selected' : ''}>${escapeHtml(c.name)} (${escapeHtml(c.nameEn)})</option>`
+    )
+  ].join('');
 
   container.innerHTML = `
     <div class="stack-md">
-      <!-- Location for Sunrise, Sunset, Choghadiya & Rahu Kaal -->
+      <!-- Location for Sunrise, Sunset, Choghadiya & Hora (Global Village/Town/City Search + Preset + GPS) -->
       <section class="card stack-sm">
-        <h2 class="section-title"><i data-lucide="map-pin"></i> स्थान एवं सूर्योदय सेटिंग</h2>
+        <h2 class="section-title"><i data-lucide="map-pin"></i> वैश्विक शहर / गाँव एवं सूर्योदय सेटिंग</h2>
         <p class="setting-desc">
-          सूर्योदय, सूर्यास्त, लाइव चौघड़िया, होरा, अभिजित मुहूर्त और राहुकाल आपके चुने हुए शहर के अनुसार गणना किए जाते हैं।
+          विश्व के किसी भी गाँव, कस्बे या शहर का नाम खोजें — सूर्योदय, सूर्यास्त, चौघड़िया, होरा और चंद्र दर्शन आकाश स्थिति उसी स्थान के अनुसार चलेंगे।
         </p>
+
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <div class="search-bar" style="flex:1; min-width:210px;">
+            <i data-lucide="search"></i>
+            <input type="search" id="globalCitySearchInput" class="text-input" placeholder="गाँव या शहर खोजें (जैसे: Bela, Dwarka, Ujjain, London)...">
+          </div>
+          <button type="button" class="btn btn-soft" id="globalCitySearchBtn">खोजें</button>
+        </div>
+
+        <div id="globalCitySearchResults" class="chip-row hidden"></div>
 
         <div class="grid-2" style="align-items:center;">
           <select id="citySelect" class="select-input" aria-label="शहर चुनें">
-            ${isCustomGps ? `<option value="gps" selected>📍 ${escapeHtml(store.location.name)}</option>` : ''}
             ${cityOptions}
           </select>
 
@@ -180,20 +195,40 @@ export function renderSettings(container) {
         </div>
       </section>
 
-      <!-- Custom Google Sheet URL / CSV Data Override -->
+      <!-- Custom Google Sheet URL, Non-Destructive Event Merge & CSV Override -->
       <section class="card stack-sm">
-        <h2 class="section-title"><i data-lucide="database"></i> कस्टम Google Sheet या CSV डेटा स्रोत</h2>
+        <h2 class="section-title"><i data-lucide="database"></i> कस्टम पर्व मर्ज (CSV/JSON) एवं शीट स्रोत</h2>
         <p class="setting-desc">
-          डिफ़ॉल्ट रूप से मुख्य पंचांग शीट जुड़ी हुई है। चाहें तो कस्टम OpenSheet JSON URL या लोकल CSV फाइल लोड करें।
+          मुख्य शीट को बदले बिना अपने समाज, मंदिर या परिवार के विशेष पर्वों की CSV/JSON फाइल मर्ज करें, या कस्टम OpenSheet URL जोड़ें।
         </p>
+
+        <div class="setting-row" style="padding-top:4px;">
+          <div>
+            <div class="setting-title">कस्टम पर्व / कार्यक्रम मर्ज करें (Non-Destructive)</div>
+            <div class="setting-desc">GregorianDate और Notes कॉलम वाली CSV या JSON चुनें (${formatDigits(mergedDatesCount, d)} तिथियाँ मर्ज्ड)</div>
+          </div>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <input type="file" id="mergeEventsInput" accept=".csv,.json,text/csv,application/json" class="hidden">
+            <button type="button" class="btn btn-sm btn-soft" id="mergeEventsBtn">
+              <i data-lucide="git-merge"></i> पर्व मर्ज करें
+            </button>
+            ${
+              mergedDatesCount > 0
+                ? `<button type="button" class="btn btn-sm" id="clearMergedEventsBtn" style="color:var(--danger);">मर्ज हटाएँ</button>`
+                : ''
+            }
+          </div>
+        </div>
+
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <input type="url" id="customApiUrlInput" class="text-input" style="flex:1; min-width:220px;" placeholder="https://opensheet.elk.sh/..." value="${escapeHtml(store.customApiUrl)}">
           <button type="button" class="btn btn-sm btn-soft" id="saveCustomApiBtn">URL सेव व सिंक</button>
           ${store.customApiUrl ? '<button type="button" class="btn btn-sm" id="resetCustomApiBtn">डिफ़ॉल्ट शीट</button>' : ''}
         </div>
+
         <div class="setting-row" style="padding-top:8px;">
           <div>
-            <div class="setting-title">लोकल CSV फाइल इम्पोर्ट</div>
+            <div class="setting-title">पूर्ण पंचांग CSV फाइल इम्पोर्ट</div>
             <div class="setting-desc">GregorianDate, MonthName, Tithi, VikramYear कॉलम वाली CSV लोड करें</div>
           </div>
           <div>
@@ -275,6 +310,50 @@ export function renderSettings(container) {
     </div>
   `;
 
+  // Global Geocoding Search
+  const gSearchInput = container.querySelector('#globalCitySearchInput');
+  const gSearchResults = container.querySelector('#globalCitySearchResults');
+
+  const runGlobalCitySearch = async () => {
+    const q = gSearchInput.value.trim();
+    if (q.length < 2) {
+      showToast('कम से कम २ अक्षर लिखें');
+      return;
+    }
+    gSearchResults.classList.remove('hidden');
+    gSearchResults.innerHTML = `<span class="badge">स्थान खोजा जा रहा है...</span>`;
+    const places = await searchGlobalLocations(q, 8);
+    if (places.length === 0) {
+      gSearchResults.innerHTML = `<span class="badge">कोई स्थान नहीं मिला</span>`;
+      return;
+    }
+    gSearchResults.innerHTML = places
+      .map(
+        (p, idx) =>
+          `<button type="button" class="chip" data-gcity-idx="${idx}">${escapeHtml(p.name)}</button>`
+      )
+      .join('');
+    gSearchResults.querySelectorAll('[data-gcity-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const chosen = places[Number(btn.dataset.gcityIdx)];
+        if (chosen) {
+          store.setLocation(chosen);
+          showToast(`स्थान सेट: ${chosen.name}`);
+          renderSettings(container);
+          refreshIcons(container);
+        }
+      });
+    });
+  };
+
+  container.querySelector('#globalCitySearchBtn')?.addEventListener('click', runGlobalCitySearch);
+  gSearchInput?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      runGlobalCitySearch();
+    }
+  });
+
   // City selector
   container.querySelector('#citySelect')?.addEventListener('change', (e) => {
     const city = INDIAN_CITIES.find((c) => c.id === e.target.value);
@@ -301,6 +380,8 @@ export function renderSettings(container) {
           lng: pos.coords.longitude
         });
         showToast('सटीक GPS लोकेशन सेट हो गई!');
+        renderSettings(container);
+        refreshIcons(container);
       },
       () => {
         showToast('लोकेशन अनुमति नहीं मिली — कृपया सूची से शहर चुनें');
@@ -381,7 +462,35 @@ export function renderSettings(container) {
     showToast(store.useDevanagariDigits ? 'देवनागरी अंक चालू किए गए' : 'अंग्रेजी अंक चालू किए गए');
   });
 
-  // Custom API URL & CSV Import
+  // Non-Destructive Custom Event CSV/JSON Merge
+  const mergeInput = container.querySelector('#mergeEventsInput');
+  container.querySelector('#mergeEventsBtn')?.addEventListener('click', () => mergeInput?.click());
+  mergeInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rawRows = file.name.toLowerCase().endsWith('.json')
+        ? JSON.parse(text)
+        : parseCsvToPanchangRows(text);
+      const count = store.mergeCustomEvents(rawRows);
+      showToast(`${formatDigits(count, d)} कस्टम पर्व कैलेंडर में मर्ज हो गए!`);
+      renderSettings(container);
+      refreshIcons(container);
+    } catch (err) {
+      showToast(err.message || 'मर्ज करने में त्रुटि');
+    }
+    mergeInput.value = '';
+  });
+
+  container.querySelector('#clearMergedEventsBtn')?.addEventListener('click', () => {
+    store.clearMergedEvents();
+    showToast('मर्ज किए गए कस्टम पर्व हटाए गए');
+    renderSettings(container);
+    refreshIcons(container);
+  });
+
+  // Custom API URL & Full CSV Import
   container.querySelector('#saveCustomApiBtn')?.addEventListener('click', async () => {
     const val = container.querySelector('#customApiUrlInput').value;
     showToast('कस्टम शीट से सिंक हो रहा है...');

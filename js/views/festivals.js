@@ -41,7 +41,7 @@ function applyCurrentMonthPreset() {
   filterState.initialized = true;
 }
 
-function downloadBulkICS(rows, label = 'festivals') {
+function downloadBulkICSWithAlarms(rows, label = 'festivals') {
   if (!rows || rows.length === 0) {
     showToast('एक्सपोर्ट करने के लिए कोई पर्व उपलब्ध नहीं है');
     return;
@@ -54,7 +54,7 @@ function downloadBulkICS(rows, label = 'festivals') {
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Bharatiya Panchang Pro//HI',
-    'X-WR-CALNAME:भारतीय पंचांग पर्व'
+    'X-WR-CALNAME:भारतीय पंचांग पर्व एवं व्रत अलार्म'
   ];
 
   rows.forEach((row) => {
@@ -68,11 +68,16 @@ function downloadBulkICS(rows, label = 'festivals') {
 
     lines.push(
       'BEGIN:VEVENT',
-      `UID:bp-bulk-${row.isoDate}-${row.id}@panchang`,
+      `UID:bp-alarm-${row.isoDate}-${row.id}@panchang`,
       `DTSTART;VALUE=DATE:${fmt(dt)}`,
       `DTEND;VALUE=DATE:${fmt(next)}`,
       `SUMMARY:${summary}`,
       `DESCRIPTION:${desc}`,
+      'BEGIN:VALARM',
+      'TRIGGER:-PT17H',
+      'ACTION:DISPLAY',
+      `DESCRIPTION:कल ${summary} (${row.monthHi} तिथि ${row.tithi})`,
+      'END:VALARM',
       'END:VEVENT'
     );
   });
@@ -88,7 +93,7 @@ function downloadBulkICS(rows, label = 'festivals') {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-  showToast(`${rows.length} पर्व .ICS कैलेंडर फाइल में एक्सपोर्ट हुए!`);
+  showToast(`${rows.length} पर्व (१ दिन पूर्व अलार्म सहित) .ICS में सेव हुए!`);
 }
 
 export function renderFestivals(container, { openDayModal, openFestivalModal }) {
@@ -98,6 +103,8 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
   const todayRow = store.getTodayRow();
   const currentSamvat = todayRow?.vikramYear || '';
   const currentMonthHi = todayRow?.monthHi || '';
+  const activePackSamvat =
+    filterState.yearFrom !== 'all' ? filterState.yearFrom : currentSamvat;
 
   const uniqueYears = [...new Set(store.months.map((m) => m.year).filter(Boolean))];
 
@@ -110,7 +117,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       )
     ].join('');
 
-  // Build Month options: exact months for single selected Samvat year, or unique Hindu months across range
   const isSingleYear =
     filterState.yearFrom !== 'all' &&
     filterState.yearTo !== 'all' &&
@@ -133,7 +139,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     });
   }
 
-  // Ensure active monthHi stays valid if switching to a year without an Adhik month
   if (filterState.monthHi !== 'all' && !monthList.some((m) => m.value === filterState.monthHi)) {
     filterState.monthHi = 'all';
   }
@@ -185,7 +190,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
   container.innerHTML = `
     <div class="stack-md">
       <section class="card stack-sm">
-        <!-- Search + Quick Reset to Current Month -->
         <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
           <div class="search-bar" style="flex:1; min-width:210px;">
             <i data-lucide="search"></i>
@@ -203,7 +207,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
           </button>
         </div>
 
-        <!-- Vikram Samvat Year Range (From -> To) + Hindu Month Selector -->
         <div class="grid-3" style="gap:8px; align-items:end;">
           <div class="dropdown-field">
             <label class="dropdown-label" for="festivalYearFromFilter">प्रारंभ संवत (वर्ष से)</label>
@@ -227,7 +230,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
           </div>
         </div>
 
-        <!-- Quick Scope & Category Chips -->
         <div class="chip-row" id="festivalChips">
           ${chips
             .map(
@@ -235,6 +237,24 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
                 `<button type="button" class="chip ${c.active ? 'active' : ''}" data-mode="${c.id}">${c.label}</button>`
             )
             .join('')}
+        </div>
+
+        <!-- One-Click Samvat .ICS Alarm Packs (With 1-Day Prior VALARM) -->
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap; padding-top:8px; border-top:1px solid var(--border-subtle);">
+          <span style="font-size:0.78rem; font-weight:700; color:var(--text-secondary);">
+            संवत ${escapeHtml(formatDigits(activePackSamvat, d))} कैलेंडर अलार्म पैक:
+          </span>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm" data-alarm-pack="ekadashi" style="padding:5px 10px; font-size:0.76rem;">
+              🔔 सभी एकादशी .ICS
+            </button>
+            <button type="button" class="btn btn-sm" data-alarm-pack="purnima" style="padding:5px 10px; font-size:0.76rem;">
+              🌕 सभी पूर्णिमा .ICS
+            </button>
+            <button type="button" class="btn btn-sm" data-alarm-pack="amavasya" style="padding:5px 10px; font-size:0.76rem;">
+              🌑 सभी अमावस्या .ICS
+            </button>
+          </div>
         </div>
       </section>
 
@@ -246,7 +266,7 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="badge badge-festival" id="festivalCountBadge">0</span>
-            <button type="button" class="btn btn-sm btn-soft no-print" id="bulkExportIcsBtn" title="इन सभी पर्वों को कैलेंडर फाइल में सेव करें">
+            <button type="button" class="btn btn-sm btn-soft no-print" id="bulkExportIcsBtn" title="इन सभी पर्वों को अलार्म सहित कैलेंडर फाइल में सेव करें">
               <i data-lucide="calendar-arrow-down"></i> सभी .ICS सेव
             </button>
           </div>
@@ -289,7 +309,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       items = [...store.festivals];
     }
 
-    // 1. Vikram Samvat Year Range Filter
     const yFromNum = filterState.yearFrom !== 'all' ? Number(filterState.yearFrom) : null;
     const yToNum = filterState.yearTo !== 'all' ? Number(filterState.yearTo) : null;
 
@@ -303,12 +322,10 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       });
     }
 
-    // 2. Hindu Month Filter
     if (filterState.monthHi !== 'all') {
       items = items.filter((r) => r.monthHi === filterState.monthHi);
     }
 
-    // 3. Mode / Tithi Category Filter
     if (filterState.mode === 'upcoming') {
       items = items.filter((r) => r.isoDate && r.isoDate >= store.todayISO);
     } else if (filterState.mode === 'ekadashi') {
@@ -319,7 +336,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       items = items.filter((r) => /अमावस्या|amavasya/i.test(r.combinedNotes) || r.tithi === '30');
     }
 
-    // 4. Hinglish / Hindi Search Query Filter
     if (q) {
       items = items.filter((r) => matchesFuzzyQuery(r, q));
     }
@@ -400,7 +416,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     updateResults();
   });
 
-  // From Samvat Year change -> keeps To Year >= From Year automatically
   yearFromSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     filterState.yearFrom = val;
@@ -412,7 +427,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     rerenderView();
   });
 
-  // To Samvat Year change -> keeps From Year <= To Year automatically
   yearToSelect.addEventListener('change', (e) => {
     const val = e.target.value;
     filterState.yearTo = val;
@@ -435,7 +449,30 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
   });
 
   container.querySelector('#bulkExportIcsBtn')?.addEventListener('click', () => {
-    downloadBulkICS(lastFilteredItems, `${filterState.yearFrom}-${filterState.monthHi}`);
+    downloadBulkICSWithAlarms(lastFilteredItems, `${filterState.yearFrom}-${filterState.monthHi}`);
+  });
+
+  // One-click Samvat .ICS Alarm Packs
+  container.querySelectorAll('[data-alarm-pack]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const packType = btn.dataset.alarmPack;
+      const yearRows = store.rows.filter((r) => String(r.vikramYear) === String(activePackSamvat));
+      let packRows = [];
+      if (packType === 'ekadashi') {
+        packRows = yearRows.filter(
+          (r) => String(r.tithi || '').split(',').map((t) => t.trim()).includes('11') || /एकादशी|ekadashi/i.test(r.combinedNotes)
+        );
+      } else if (packType === 'purnima') {
+        packRows = yearRows.filter(
+          (r) => String(r.tithi || '').split(',').map((t) => t.trim()).includes('15') || /पूर्णिमा|purnima/i.test(r.combinedNotes)
+        );
+      } else if (packType === 'amavasya') {
+        packRows = yearRows.filter(
+          (r) => String(r.tithi || '').split(',').map((t) => t.trim()).includes('30') || /अमावस्या|amavasya/i.test(r.combinedNotes)
+        );
+      }
+      downloadBulkICSWithAlarms(packRows, `samvat-${activePackSamvat}-${packType}`);
+    });
   });
 
   container.querySelectorAll('#festivalChips .chip').forEach((chip) => {
