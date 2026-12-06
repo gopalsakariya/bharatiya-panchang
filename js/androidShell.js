@@ -205,7 +205,7 @@ function setupAndroidQuickDrawer() {
             : ''
         }
 
-        <!-- Global Village/City Search & Preset Selector -->
+        <!-- Global Village/City Search & Preset Selector (Multi-line wrapping results) -->
         <div class="detail-kv stack-sm" style="gap:6px;">
           <label class="detail-kv-label" for="drawerCitySelect">सूर्योदय व चौघड़िया शहर / गाँव</label>
           <div style="display:flex; gap:6px;">
@@ -214,7 +214,7 @@ function setupAndroidQuickDrawer() {
               <i data-lucide="search"></i>
             </button>
           </div>
-          <div id="drawerCitySearchResults" class="chip-row hidden"></div>
+          <div id="drawerCitySearchResults" class="chip-row chip-wrap hidden"></div>
           <select id="drawerCitySelect" class="select-input">
             ${cityOptions}
           </select>
@@ -262,7 +262,7 @@ function setupAndroidQuickDrawer() {
       if (q.length < 2) return;
       dCityResults.classList.remove('hidden');
       dCityResults.innerHTML = `<span class="badge">खोज रहा है...</span>`;
-      const places = await searchGlobalLocations(q, 5);
+      const places = await searchGlobalLocations(q, 10);
       if (places.length === 0) {
         dCityResults.innerHTML = `<span class="badge">नहीं मिला</span>`;
         return;

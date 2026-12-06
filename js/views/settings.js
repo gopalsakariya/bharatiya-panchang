@@ -79,12 +79,12 @@ export function renderSettings(container) {
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <div class="search-bar" style="flex:1; min-width:210px;">
             <i data-lucide="search"></i>
-            <input type="search" id="globalCitySearchInput" class="text-input" placeholder="गाँव या शहर खोजें (जैसे: Bela, Dwarka, Ujjain, London)...">
+            <input type="search" id="globalCitySearchInput" class="text-input" placeholder="गाँव या शहर खोजें (जैसे: Bela, Morbi, Dwarka, Ujjain)...">
           </div>
           <button type="button" class="btn btn-soft" id="globalCitySearchBtn">खोजें</button>
         </div>
 
-        <div id="globalCitySearchResults" class="chip-row hidden"></div>
+        <div id="globalCitySearchResults" class="chip-row chip-wrap hidden"></div>
 
         <div class="grid-2" style="align-items:center;">
           <select id="citySelect" class="select-input" aria-label="शहर चुनें">
@@ -310,7 +310,7 @@ export function renderSettings(container) {
     </div>
   `;
 
-  // Global Geocoding Search
+  // Global Geocoding Search (Multi-line wrapping results)
   const gSearchInput = container.querySelector('#globalCitySearchInput');
   const gSearchResults = container.querySelector('#globalCitySearchResults');
 
@@ -322,7 +322,7 @@ export function renderSettings(container) {
     }
     gSearchResults.classList.remove('hidden');
     gSearchResults.innerHTML = `<span class="badge">स्थान खोजा जा रहा है...</span>`;
-    const places = await searchGlobalLocations(q, 8);
+    const places = await searchGlobalLocations(q, 12);
     if (places.length === 0) {
       gSearchResults.innerHTML = `<span class="badge">कोई स्थान नहीं मिला</span>`;
       return;

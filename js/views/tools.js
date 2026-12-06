@@ -219,7 +219,7 @@ export function renderTools(container, { openDayModal, navigate }) {
             </div>
           </div>
 
-          <div id="janmaPlaceResults" class="chip-row hidden"></div>
+          <div id="janmaPlaceResults" class="chip-row chip-wrap hidden"></div>
 
           <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
             <div class="dropdown-field">
@@ -656,7 +656,7 @@ export function renderTools(container, { openDayModal, navigate }) {
     if (q.length < 2) return;
     jPlaceRes.classList.remove('hidden');
     jPlaceRes.innerHTML = `<span class="badge">खोज रहा है...</span>`;
-    const places = await searchGlobalLocations(q, 5);
+    const places = await searchGlobalLocations(q, 10);
     if (places.length === 0) {
       jPlaceRes.innerHTML = `<span class="badge">कोई शहर नहीं मिला</span>`;
       return;

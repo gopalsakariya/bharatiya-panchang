@@ -1,5 +1,5 @@
 /* ==========================================================================
-   UI COMPONENTS — Bharatiya Panchang Pro v3.5
+   UI COMPONENTS — Bharatiya Panchang Pro v3.6
    ========================================================================== */
 
 /* --- EMBED WIDGET MODE (#/widget?embed=1) --- */
@@ -934,6 +934,13 @@ body.is-widget-page .main-content {
   display: none;
 }
 
+/* Multi-line wrapping container for city/village search results */
+.chip-row.chip-wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  padding-bottom: 0;
+}
+
 .chip {
   flex-shrink: 0;
   padding: 7px 14px;
@@ -945,6 +952,13 @@ body.is-widget-page .main-content {
   font-weight: 600;
   cursor: pointer;
   transition: background var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast);
+}
+
+.chip-wrap .chip {
+  flex-shrink: 1;
+  white-space: normal;
+  text-align: left;
+  line-height: 1.35;
 }
 
 .chip.active,
