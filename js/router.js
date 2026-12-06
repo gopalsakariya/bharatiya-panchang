@@ -155,8 +155,8 @@ function getEkadashiParanaInfo(row, astro, useDev) {
 }
 
 /**
- * Dedicated Festival Information Popup
- * Shows full festival details + ONLY that month's festival list
+ * Dedicated Festival & Holiday Information Popup
+ * Shows full event details + ONLY that month's festival/holiday list
  */
 export function openFestivalModal(row) {
   if (!row) return;
@@ -186,8 +186,13 @@ export function openFestivalModal(row) {
   else if (diff === 1) statusBadge = '<span class="badge badge-festival">कल</span>';
   else if (diff > 1) statusBadge = `<span class="badge badge-accent">${formatDigits(diff, d)} दिन शेष</span>`;
 
+  const holidayBadgePills = Array.isArray(row.holidayBadges)
+    ? row.holidayBadges.map((b) => `<span class="badge badge-accent">${escapeHtml(b)}</span>`).join('')
+    : '';
+
   badgesEl.innerHTML = `
-    <span class="badge badge-festival"><i data-lucide="sparkles"></i> पर्व विवरण</span>
+    <span class="badge badge-festival"><i data-lucide="sparkles"></i> पर्व एवं अवकाश विवरण</span>
+    ${holidayBadgePills}
     ${statusBadge}
     ${astro.isPanchak ? `<span class="badge badge-bad">⚠ ${escapeHtml(astro.panchakName)}</span>` : ''}
     ${astro.isBhadra ? '<span class="badge badge-bad">⚠ भद्रा</span>' : ''}
@@ -207,7 +212,7 @@ export function openFestivalModal(row) {
   const allEventsListHtml = row.hasFestival
     ? `<div class="dialog-notes-box">
          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
-           <span style="font-weight:700; color:var(--festival);">इस तिथि के सभी पर्व एवं विशेष विवरण</span>
+           <span style="font-weight:700; color:var(--festival);">इस तिथि के सभी पर्व, अवकाश एवं विवरण</span>
            <span id="festModalKathaSlot"></span>
          </div>
          <ul>${row.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
@@ -284,7 +289,7 @@ export function openFestivalModal(row) {
 
     <div class="stack-sm" style="gap:8px; margin-top:4px;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <span style="font-size:0.84rem; font-weight:700; color:var(--accent);">${escapeHtml(row.monthHi)} माह के पर्व एवं विशेष (${formatDigits(monthFestivals.length, d)})</span>
+        <span style="font-size:0.84rem; font-weight:700; color:var(--accent);">${escapeHtml(row.monthHi)} माह के पर्व एवं अवकाश (${formatDigits(monthFestivals.length, d)})</span>
       </div>
       <div class="festival-list" style="max-height:220px; overflow-y:auto;">
         ${monthListHtml}
@@ -411,9 +416,14 @@ export function openDayModal(row) {
     };
   }
 
+  const holidayBadgePills = Array.isArray(row.holidayBadges)
+    ? row.holidayBadges.map((b) => `<span class="badge badge-accent">${escapeHtml(b)}</span>`).join('')
+    : '';
+
   const alertsHtml =
-    astro.isPanchak || astro.isBhadra || astro.sankrantiName
+    astro.isPanchak || astro.isBhadra || astro.sankrantiName || holidayBadgePills
       ? `<div style="display:flex; gap:6px; flex-wrap:wrap;">
+           ${holidayBadgePills}
            ${astro.sankrantiName ? `<span class="badge badge-accent">☀ ${escapeHtml(astro.sankrantiName)}</span>` : ''}
            ${astro.isPanchak ? `<span class="badge badge-bad">⚠ ${escapeHtml(astro.panchakName)}</span>` : ''}
            ${astro.isBhadra ? '<span class="badge badge-bad">⚠ भद्रा (विष्टि करण)</span>' : ''}
@@ -432,7 +442,7 @@ export function openDayModal(row) {
   const notesHtml = row.hasFestival
     ? `<div class="dialog-notes-box">
          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
-           <span style="font-weight:700; color:var(--festival);">पर्व / विशेष विवरण</span>
+           <span style="font-weight:700; color:var(--festival);">पर्व / अवकाश / विशेष विवरण</span>
            <div style="display:flex; gap:6px; align-items:center;">
              <span id="dayModalKathaSlot"></span>
              <button type="button" class="btn btn-sm btn-soft" id="modalOpenFestPopupBtn" style="padding:3px 10px; font-size:0.75rem;">
@@ -535,7 +545,6 @@ export function openDayModal(row) {
     </button>
   `;
 
-  // Inject matching Vrat Katha button asynchronously
   getMatchingKathasForRow(row).then((kathas) => {
     const slot = body.querySelector('#dayModalKathaSlot');
     if (slot && kathas.length > 0) {
@@ -546,7 +555,6 @@ export function openDayModal(row) {
     }
   });
 
-  // Inject Wikimedia "On This Day in History" asynchronously
   getOnThisDayEvents(row.isoDate, 3).then((events) => {
     const slot = body.querySelector('#dayModalHistorySlot');
     if (!slot || events.length === 0) return;

@@ -14,7 +14,7 @@ import {
 let filterState = {
   initialized: false,
   query: '',
-  mode: 'all', // all | upcoming | bookmarks | vrat | ekadashi | purnima | amavasya
+  mode: 'all', // all | upcoming | nationalGovt | bank | global | bookmarks | vrat | ekadashi | purnima | amavasya
   yearFrom: 'all',
   yearTo: 'all',
   monthHi: 'all'
@@ -54,7 +54,7 @@ function downloadBulkICSWithAlarms(rows, label = 'festivals') {
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
     'PRODID:-//Bharatiya Panchang Pro//HI',
-    'X-WR-CALNAME:भारतीय पंचांग पर्व एवं व्रत अलार्म'
+    'X-WR-CALNAME:भारतीय पंचांग पर्व एवं अवकाश अलार्म'
   ];
 
   rows.forEach((row) => {
@@ -93,7 +93,7 @@ function downloadBulkICSWithAlarms(rows, label = 'festivals') {
   a.click();
   a.remove();
   URL.revokeObjectURL(url);
-  showToast(`${rows.length} पर्व (१ दिन पूर्व अलार्म सहित) .ICS में सेव हुए!`);
+  showToast(`${rows.length} पर्व/अवकाश (१ दिन पूर्व अलार्म सहित) .ICS में सेव हुए!`);
 }
 
 export function renderFestivals(container, { openDayModal, openFestivalModal }) {
@@ -178,11 +178,14 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
   const chips = [
     { id: 'preset-current-month', label: 'वर्तमान माह', active: isCurrentMonthActive },
     { id: 'preset-current-year', label: 'वर्तमान संवत', active: isCurrentYearActive },
-    { id: 'preset-upcoming-all', label: 'आगामी (सभी वर्ष)', active: isAllYearsUpcomingActive },
-    { id: 'preset-all-years', label: 'सभी वर्ष', active: isAllYearsAllActive },
+    { id: 'nationalGovt', label: 'राष्ट्रीय / सरकारी', active: filterState.mode === 'nationalGovt' },
+    { id: 'bank', label: 'बैंक अवकाश', active: filterState.mode === 'bank' },
+    { id: 'global', label: 'वैश्विक दिवस', active: filterState.mode === 'global' },
     { id: 'ekadashi', label: 'एकादशी', active: filterState.mode === 'ekadashi' },
     { id: 'purnima', label: 'पूर्णिमा', active: filterState.mode === 'purnima' },
     { id: 'amavasya', label: 'अमावस्या', active: filterState.mode === 'amavasya' },
+    { id: 'preset-upcoming-all', label: 'आगामी (सभी वर्ष)', active: isAllYearsUpcomingActive },
+    { id: 'preset-all-years', label: 'सभी वर्ष', active: isAllYearsAllActive },
     { id: 'bookmarks', label: 'बुकमार्क', active: filterState.mode === 'bookmarks' },
     { id: 'vrat', label: 'व्रत पूर्ण ✓', active: filterState.mode === 'vrat' }
   ];
@@ -197,7 +200,7 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
               type="search"
               id="festivalSearchInput"
               class="text-input"
-              placeholder="खोजें (हिन्दी या Hinglish: Diwali, Ekadashi, Sawan)..."
+              placeholder="खोजें (पर्व, बैंक अवकाश, Republic Day, Ekadashi, Yoga Day)..."
               value="${escapeHtml(filterState.query)}"
               autocomplete="off"
             >
@@ -254,6 +257,9 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
             <button type="button" class="btn btn-sm" data-alarm-pack="amavasya" style="padding:5px 10px; font-size:0.76rem;">
               🌑 सभी अमावस्या .ICS
             </button>
+            <button type="button" class="btn btn-sm" data-alarm-pack="nationalGovt" style="padding:5px 10px; font-size:0.76rem;">
+              🇮🇳 राष्ट्रीय अवकाश .ICS
+            </button>
           </div>
         </div>
       </section>
@@ -266,7 +272,7 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
           </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="badge badge-festival" id="festivalCountBadge">0</span>
-            <button type="button" class="btn btn-sm btn-soft no-print" id="bulkExportIcsBtn" title="इन सभी पर्वों को अलार्म सहित कैलेंडर फाइल में सेव करें">
+            <button type="button" class="btn btn-sm btn-soft no-print" id="bulkExportIcsBtn" title="इन सभी पर्वों/अवकाशों को अलार्म सहित कैलेंडर फाइल में सेव करें">
               <i data-lucide="calendar-arrow-down"></i> सभी .ICS सेव
             </button>
           </div>
@@ -328,6 +334,12 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
 
     if (filterState.mode === 'upcoming') {
       items = items.filter((r) => r.isoDate && r.isoDate >= store.todayISO);
+    } else if (filterState.mode === 'nationalGovt') {
+      items = items.filter((r) => Array.isArray(r.holidayCategories) && r.holidayCategories.includes('nationalGovt'));
+    } else if (filterState.mode === 'bank') {
+      items = items.filter((r) => Array.isArray(r.holidayCategories) && r.holidayCategories.includes('bank'));
+    } else if (filterState.mode === 'global') {
+      items = items.filter((r) => Array.isArray(r.holidayCategories) && r.holidayCategories.includes('global'));
     } else if (filterState.mode === 'ekadashi') {
       items = items.filter((r) => /एकादशी|ekadashi/i.test(r.combinedNotes) || r.tithi === '11');
     } else if (filterState.mode === 'purnima') {
@@ -337,7 +349,11 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     }
 
     if (q) {
-      items = items.filter((r) => matchesFuzzyQuery(r, q));
+      items = items.filter(
+        (r) =>
+          matchesFuzzyQuery(r, q) ||
+          (Array.isArray(r.holidayBadges) && r.holidayBadges.join(' ').toLowerCase().includes(q.toLowerCase()))
+      );
     }
 
     lastFilteredItems = items;
@@ -348,7 +364,7 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       listEl.innerHTML = `
         <div class="empty-state">
           <i data-lucide="search-x"></i>
-          <p>चुने गए संवत वर्ष और माह के लिए कोई पर्व नहीं मिला।</p>
+          <p>चुने गए संवत वर्ष और माह के लिए कोई पर्व या अवकाश नहीं मिला।</p>
         </div>
       `;
       refreshIcons(listEl);
@@ -372,6 +388,13 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
         else if (diff === 1) badge = '<span class="badge badge-festival">कल</span>';
         else if (diff > 1 && diff <= 45) badge = `<span class="badge">${formatDigits(diff, d)} दिन</span>`;
 
+        const holidayPills = Array.isArray(r.holidayBadges)
+          ? r.holidayBadges
+              .slice(0, 2)
+              .map((b) => `<span class="badge badge-accent" style="font-size:0.7rem; padding:2px 8px;">${escapeHtml(b)}</span>`)
+              .join('')
+          : '';
+
         return `
           <button type="button" class="festival-item ${r.isPast ? 'is-past' : ''}" data-row-id="${r.id}">
             <div class="festival-date-box">
@@ -383,6 +406,7 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
               <div class="festival-meta">
                 ${escapeHtml(r.monthHi)} • तिथि ${escapeHtml(formatDigits(r.tithi, d))}${wk ? ` • ${escapeHtml(wk.full)}` : ''} • संवत ${escapeHtml(formatDigits(r.vikramYear, d))}
               </div>
+              ${holidayPills ? `<div style="display:flex; gap:5px; flex-wrap:wrap; margin-top:5px;">${holidayPills}</div>` : ''}
             </div>
             <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
               ${vratMarked ? '<span class="badge badge-good">व्रत ✓</span>' : ''}
@@ -452,7 +476,6 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     downloadBulkICSWithAlarms(lastFilteredItems, `${filterState.yearFrom}-${filterState.monthHi}`);
   });
 
-  // One-click Samvat .ICS Alarm Packs
   container.querySelectorAll('[data-alarm-pack]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const packType = btn.dataset.alarmPack;
@@ -469,6 +492,10 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       } else if (packType === 'amavasya') {
         packRows = yearRows.filter(
           (r) => String(r.tithi || '').split(',').map((t) => t.trim()).includes('30') || /अमावस्या|amavasya/i.test(r.combinedNotes)
+        );
+      } else if (packType === 'nationalGovt') {
+        packRows = yearRows.filter(
+          (r) => Array.isArray(r.holidayCategories) && r.holidayCategories.includes('nationalGovt')
         );
       }
       downloadBulkICSWithAlarms(packRows, `samvat-${activePackSamvat}-${packType}`);

@@ -1,5 +1,10 @@
 import { CONFIG, INDIAN_CITIES } from './config.js';
 import {
+  ensureHolidayRulesLoaded,
+  syncPublicHolidaysApi,
+  enrichRowsWithPerpetualHolidays
+} from './holidays.js';
+import {
   getLocalTodayISO,
   normalizeISO,
   translateMonth,
@@ -15,6 +20,7 @@ const THEME_META_COLORS = {
 
 const CUSTOM_API_KEY = 'bp_custom_api_url_v3';
 const MERGED_EVENTS_KEY = 'bp_merged_events_v3';
+const HOLIDAY_PREFS_KEY = 'bp_holiday_prefs_v1';
 
 class PanchangStore {
   constructor() {
@@ -30,6 +36,8 @@ class PanchangStore {
     this.errorMessage = '';
     this.customApiUrl = localStorage.getItem(CUSTOM_API_KEY) || '';
     this.mergedEventsMap = this._loadMergedEvents();
+    this.holidayPrefs = this._loadHolidayPrefs();
+    this._lastRawRows = null;
 
     this.theme = localStorage.getItem(CONFIG.STORAGE_KEYS.THEME) || 'dark';
     this.lang = localStorage.getItem(CONFIG.STORAGE_KEYS.LANG) || 'hi';
@@ -49,6 +57,31 @@ class PanchangStore {
     this.listeners.forEach((fn) => fn(event, this));
   }
 
+  _loadHolidayPrefs() {
+    const defaults = {
+      nationalGovt: true,
+      bank: true,
+      global: true
+    };
+    try {
+      const parsed = JSON.parse(localStorage.getItem(HOLIDAY_PREFS_KEY) || 'null');
+      return parsed && typeof parsed === 'object' ? { ...defaults, ...parsed } : defaults;
+    } catch {
+      return defaults;
+    }
+  }
+
+  setHolidayPrefs(patch) {
+    this.holidayPrefs = { ...this.holidayPrefs, ...patch };
+    localStorage.setItem(HOLIDAY_PREFS_KEY, JSON.stringify(this.holidayPrefs));
+    if (this._lastRawRows) {
+      const keepMonth = this.selectedMonthIndex;
+      this._hydrate(this._lastRawRows);
+      if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
+      this.notify('ready');
+    }
+  }
+
   _loadMergedEvents() {
     try {
       const parsed = JSON.parse(localStorage.getItem(MERGED_EVENTS_KEY) || '{}');
@@ -58,9 +91,6 @@ class PanchangStore {
     }
   }
 
-  /**
-   * Merge community/personal CSV or JSON rows onto existing sheet dates without overwriting the base sheet
-   */
   mergeCustomEvents(rawRows) {
     if (!Array.isArray(rawRows) || rawRows.length === 0) {
       throw new Error('फाइल में वैध दिनांक व विवरण नहीं मिले');
@@ -85,11 +115,9 @@ class PanchangStore {
 
     localStorage.setItem(MERGED_EVENTS_KEY, JSON.stringify(this.mergedEventsMap));
 
-    const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
-    if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw);
+    if (this._lastRawRows) {
       const keepMonth = this.selectedMonthIndex;
-      this._hydrate(parsed);
+      this._hydrate(this._lastRawRows);
       if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
       this.notify('ready');
     }
@@ -99,11 +127,9 @@ class PanchangStore {
   clearMergedEvents() {
     this.mergedEventsMap = {};
     localStorage.removeItem(MERGED_EVENTS_KEY);
-    const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
-    if (cachedRaw) {
-      const parsed = JSON.parse(cachedRaw);
+    if (this._lastRawRows) {
       const keepMonth = this.selectedMonthIndex;
-      this._hydrate(parsed);
+      this._hydrate(this._lastRawRows);
       if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
       this.notify('ready');
     }
@@ -245,11 +271,23 @@ class PanchangStore {
     }
   }
 
+  _rehydrateFromLastRaw() {
+    if (!this._lastRawRows) return;
+    const keepMonth = this.selectedMonthIndex;
+    this._hydrate(this._lastRawRows);
+    if (keepMonth < this.months.length) this.selectedMonthIndex = keepMonth;
+    this.notify('ready');
+  }
+
   async init() {
     this.applyTheme(this.theme);
     document.documentElement.setAttribute('lang', this.lang);
     this.todayISO = getLocalTodayISO();
 
+    // Load full local perpetual holiday rules JSON & re-hydrate cleanly once loaded
+    ensureHolidayRulesLoaded(() => this._rehydrateFromLastRaw());
+
+    // 1. Instant hydrate from local cache
     const cachedRaw = localStorage.getItem(CONFIG.STORAGE_KEYS.DATA);
     if (cachedRaw) {
       try {
@@ -265,7 +303,12 @@ class PanchangStore {
       }
     }
 
+    // 2. Live sync from Google Sheet with automatic static GitHub backup fallback
     await this.syncFromNetwork(Boolean(cachedRaw), cachedRaw);
+
+    // 3. Background sync of free keyless Nager.Date Public Holidays API for current & next year
+    const curYear = new Date().getFullYear();
+    syncPublicHolidaysApi([curYear, curYear + 1], () => this._rehydrateFromLastRaw());
   }
 
   async syncFromNetwork(hasCached = false, previousRaw = null) {
@@ -334,6 +377,7 @@ class PanchangStore {
   }
 
   _hydrate(rawRows) {
+    this._lastRawRows = rawRows;
     this.todayISO = getLocalTodayISO();
     this.rows = [];
     this.months = [];
@@ -385,6 +429,8 @@ class PanchangStore {
         isoDate,
         combinedNotes,
         noteItems,
+        holidayBadges: [],
+        holidayCategories: [],
         hasFestival: noteItems.length > 0,
         isToday: isoDate === this.todayISO,
         isPast: Boolean(isoDate && isoDate < this.todayISO)
@@ -396,9 +442,21 @@ class PanchangStore {
       if (isoDate) {
         this.byDate.set(isoDate, entry);
       }
+    });
 
+    // Apply perpetual National, Govt, RBI Bank (2nd/4th Sat + Closing) & Global Observances with zero duplication
+    enrichRowsWithPerpetualHolidays(this.rows, this.byDate, this.holidayPrefs);
+
+    // Rebuild month festival counts & global festival list after enrichment
+    this.months.forEach((m) => {
+      m.festivalCount = 0;
+    });
+    this.festivals = [];
+
+    this.rows.forEach((entry) => {
       if (entry.hasFestival) {
-        currentMonthObj.festivalCount += 1;
+        const m = this.months[entry.monthIndex];
+        if (m) m.festivalCount += 1;
         this.festivals.push(entry);
       }
     });
@@ -426,7 +484,7 @@ class PanchangStore {
   /**
    * Returns festivals strictly within the current Hindu month
    */
-  getUpcomingFestivals(limit = 10) {
+  getUpcomingFestivals(limit = 12) {
     const todayRow = this.getTodayRow();
     const currentMonth = todayRow ? this.getMonth(todayRow.monthIndex) : null;
     if (!currentMonth) return [];

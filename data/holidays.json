@@ -1,0 +1,606 @@
+[
+  {
+    "id": "in-republic-day",
+    "type": "fixed",
+    "month": 1,
+    "day": 26,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय अवकाश", "बैंक अवकाश", "सरकारी अवकाश"],
+    "titleHi": "गणतंत्र दिवस (Republic Day)",
+    "aliases": ["गणतंत्र दिवस", "republic day", "26 january", "26 जनवरी"]
+  },
+  {
+    "id": "in-independence-day",
+    "type": "fixed",
+    "month": 8,
+    "day": 15,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय अवकाश", "बैंक अवकाश", "सरकारी अवकाश"],
+    "titleHi": "स्वतंत्रता दिवस (Independence Day)",
+    "aliases": ["स्वतंत्रता दिवस", "independence day", "15 august", "15 अगस्त"]
+  },
+  {
+    "id": "in-gandhi-jayanti",
+    "type": "fixed",
+    "month": 10,
+    "day": 2,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय अवकाश", "बैंक अवकाश", "सरकारी अवकाश"],
+    "titleHi": "गांधी जयंती एवं लाल बहादुर शास्त्री जयंती",
+    "aliases": ["गांधी जयंती", "gandhi jayanti", "महात्मा गांधी", "शास्त्री जयंती", "2 october"]
+  },
+  {
+    "id": "in-ambedkar-jayanti",
+    "type": "fixed",
+    "month": 4,
+    "day": 14,
+    "category": "nationalGovt",
+    "badges": ["सरकारी अवकाश", "बैंक अवकाश"],
+    "titleHi": "डॉ. भीमराव अंबेडकर जयंती (Ambedkar Jayanti)",
+    "aliases": ["अंबेडकर", "ambedkar", "आंबेडकर", "14 april"]
+  },
+  {
+    "id": "in-christmas",
+    "type": "fixed",
+    "month": 12,
+    "day": 25,
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "क्रिसमस दिवस एवं सुशासन दिवस (Christmas / Good Governance Day)",
+    "aliases": ["क्रिसमस", "christmas", "बड़ा दिन", "सुशासन दिवस"]
+  },
+  {
+    "id": "in-netaji-parakram",
+    "type": "fixed",
+    "month": 1,
+    "day": 23,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "नेताजी सुभाष चंद्र बोस जयंती (पराक्रम दिवस)",
+    "aliases": ["सुभाष चंद्र बोस", "पराक्रम दिवस", "subhas chandra bose", "parakram diwas"]
+  },
+  {
+    "id": "in-makar-sankranti-fixed",
+    "type": "fixed",
+    "month": 1,
+    "day": 14,
+    "category": "nationalGovt",
+    "badges": ["सरकारी/बैंक अवकाश"],
+    "titleHi": "मकर संक्रांति / उत्तरायण / पोंगल",
+    "aliases": ["मकर संक्रांति", "उत्तरायण", "पोंगल", "makar sankranti", "uttarayan", "pongal"]
+  },
+  {
+    "id": "in-army-day",
+    "type": "fixed",
+    "month": 1,
+    "day": 15,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "भारतीय थल सेना दिवस (Indian Army Day)",
+    "aliases": ["सेना दिवस", "army day"]
+  },
+  {
+    "id": "in-voters-day",
+    "type": "fixed",
+    "month": 1,
+    "day": 25,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "राष्ट्रीय मतदाता दिवस (National Voters' Day)",
+    "aliases": ["मतदाता दिवस", "voters day"]
+  },
+  {
+    "id": "in-science-day",
+    "type": "fixed",
+    "month": 2,
+    "day": 28,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "राष्ट्रीय विज्ञान दिवस (National Science Day)",
+    "aliases": ["विज्ञान दिवस", "science day"]
+  },
+  {
+    "id": "in-youth-day",
+    "type": "fixed",
+    "month": 1,
+    "day": 12,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय दिवस"],
+    "titleHi": "स्वामी विवेकानंद जयंती / राष्ट्रीय युवा दिवस",
+    "aliases": ["विवेकानंद", "युवा दिवस", "youth day", "vivekananda"]
+  },
+  {
+    "id": "in-kargil-vijay",
+    "type": "fixed",
+    "month": 7,
+    "day": 26,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "कारगिल विजय दिवस (Kargil Vijay Diwas)",
+    "aliases": ["कारगिल", "kargil"]
+  },
+  {
+    "id": "in-sports-day",
+    "type": "fixed",
+    "month": 8,
+    "day": 29,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "राष्ट्रीय खेल दिवस (मेजर ध्यानचंद जयंती)",
+    "aliases": ["खेल दिवस", "ध्यानचंद", "sports day"]
+  },
+  {
+    "id": "in-teachers-day",
+    "type": "fixed",
+    "month": 9,
+    "day": 5,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय दिवस"],
+    "titleHi": "शिक्षक दिवस (डॉ. सर्वपल्ली राधाकृष्णन जयंती)",
+    "aliases": ["शिक्षक दिवस", "teachers day", "राधाकृष्णन"]
+  },
+  {
+    "id": "in-hindi-diwas",
+    "type": "fixed",
+    "month": 9,
+    "day": 14,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "हिन्दी दिवस (National Hindi Diwas)",
+    "aliases": ["हिन्दी दिवस", "हिंदी दिवस", "hindi diwas"]
+  },
+  {
+    "id": "in-engineers-day",
+    "type": "fixed",
+    "month": 9,
+    "day": 15,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "अभियंता दिवस (मोक्षगुंडम विश्वेश्वरैया जयंती)",
+    "aliases": ["अभियंता दिवस", "engineers day"]
+  },
+  {
+    "id": "in-airforce-day",
+    "type": "fixed",
+    "month": 10,
+    "day": 8,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "भारतीय वायु सेना दिवस (Indian Air Force Day)",
+    "aliases": ["वायु सेना", "air force day"]
+  },
+  {
+    "id": "in-ekta-diwas",
+    "type": "fixed",
+    "month": 10,
+    "day": 31,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "सरदार वल्लभभाई पटेल जयंती / राष्ट्रीय एकता दिवस",
+    "aliases": ["सरदार पटेल", "एकता दिवस", "ekta diwas", "sardar patel"]
+  },
+  {
+    "id": "in-childrens-day",
+    "type": "fixed",
+    "month": 11,
+    "day": 14,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय दिवस"],
+    "titleHi": "बाल दिवस (Children's Day)",
+    "aliases": ["बाल दिवस", "childrens day", "children's day"]
+  },
+  {
+    "id": "in-birsa-munda",
+    "type": "fixed",
+    "month": 11,
+    "day": 15,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "भगवान बिरसा मुंडा जयंती / जनजातीय गौरव दिवस",
+    "aliases": ["बिरसा मुंडा", "जनजातीय गौरव", "birsa munda"]
+  },
+  {
+    "id": "in-constitution-day",
+    "type": "fixed",
+    "month": 11,
+    "day": 26,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "भारतीय संविधान दिवस (Constitution Day)",
+    "aliases": ["संविधान दिवस", "constitution day"]
+  },
+  {
+    "id": "in-navy-day",
+    "type": "fixed",
+    "month": 12,
+    "day": 4,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "भारतीय नौसेना दिवस (Indian Navy Day)",
+    "aliases": ["नौसेना दिवस", "navy day"]
+  },
+  {
+    "id": "in-armed-forces-flag",
+    "type": "fixed",
+    "month": 12,
+    "day": 7,
+    "category": "nationalGovt",
+    "badges": ["सरकारी दिवस"],
+    "titleHi": "सशस्त्र सेना झंडा दिवस (Armed Forces Flag Day)",
+    "aliases": ["झंडा दिवस", "flag day"]
+  },
+  {
+    "id": "in-kisan-diwas",
+    "type": "fixed",
+    "month": 12,
+    "day": 23,
+    "category": "nationalGovt",
+    "badges": ["राष्ट्रीय दिवस"],
+    "titleHi": "किसान दिवस (चौधरी चरण सिंह जयंती)",
+    "aliases": ["किसान दिवस", "kisan diwas", "farmers day"]
+  },
+  {
+    "id": "bank-2nd-sat",
+    "type": "nth_weekday",
+    "month": 0,
+    "weekday": 6,
+    "nth": 2,
+    "category": "bank",
+    "badges": ["बैंक अवकाश"],
+    "titleHi": "द्वितीय शनिवार बैंक अवकाश (2nd Saturday Bank Holiday)",
+    "aliases": ["द्वितीय शनिवार", "2nd saturday", "second saturday"]
+  },
+  {
+    "id": "bank-4th-sat",
+    "type": "nth_weekday",
+    "month": 0,
+    "weekday": 6,
+    "nth": 4,
+    "category": "bank",
+    "badges": ["बैंक अवकाश"],
+    "titleHi": "चतुर्थ शनिवार बैंक अवकाश (4th Saturday Bank Holiday)",
+    "aliases": ["चतुर्थ शनिवार", "4th saturday", "fourth saturday"]
+  },
+  {
+    "id": "bank-annual-closing",
+    "type": "fixed",
+    "month": 4,
+    "day": 1,
+    "category": "bank",
+    "badges": ["बैंक अवकाश"],
+    "titleHi": "वार्षिक बैंक लेखाबंदी अवकाश (Annual Bank Closing)",
+    "aliases": ["बैंक लेखाबंदी", "bank closing", "annual closing"]
+  },
+  {
+    "id": "bank-fy-end",
+    "type": "fixed",
+    "month": 3,
+    "day": 31,
+    "category": "bank",
+    "badges": ["सरकारी/वित्त विभाग"],
+    "titleHi": "वित्तीय वर्ष समापन दिवस (Financial Year End)",
+    "aliases": ["वित्तीय वर्ष", "financial year"]
+  },
+  {
+    "id": "bank-may-day",
+    "type": "fixed",
+    "month": 5,
+    "day": 1,
+    "category": "bank",
+    "badges": ["बैंक अवकाश", "वैश्विक दिवस"],
+    "titleHi": "अंतर्राष्ट्रीय श्रमिक दिवस / महाराष्ट्र-गुजरात दिवस (May Day)",
+    "aliases": ["श्रमिक दिवस", "मजदूर दिवस", "labour day", "may day", "महाराष्ट्र दिवस", "गुजरात दिवस"]
+  },
+  {
+    "id": "movable-good-friday",
+    "type": "easter_offset",
+    "offsetDays": -2,
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "गुड फ्राइडे (Good Friday)",
+    "aliases": ["गुड फ्राइडे", "good friday"]
+  },
+  {
+    "id": "movable-easter-sunday",
+    "type": "easter_offset",
+    "offsetDays": 0,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "ईस्टर संडे (Easter Sunday)",
+    "aliases": ["ईस्टर", "easter"]
+  },
+  {
+    "id": "global-new-year",
+    "type": "fixed",
+    "month": 1,
+    "day": 1,
+    "category": "global",
+    "badges": ["वैश्विक दिवस", "बैंक अवकाश"],
+    "titleHi": "अंग्रेजी नव वर्ष दिवस (New Year's Day)",
+    "aliases": ["नव वर्ष", "new year"]
+  },
+  {
+    "id": "global-cancer-day",
+    "type": "fixed",
+    "month": 2,
+    "day": 4,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व कैंसर दिवस (World Cancer Day)",
+    "aliases": ["कैंसर दिवस", "cancer day"]
+  },
+  {
+    "id": "global-womens-day",
+    "type": "fixed",
+    "month": 3,
+    "day": 8,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "अंतर्राष्ट्रीय महिला दिवस (International Women's Day)",
+    "aliases": ["महिला दिवस", "women's day", "womens day"]
+  },
+  {
+    "id": "global-water-day",
+    "type": "fixed",
+    "month": 3,
+    "day": 22,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व जल दिवस (World Water Day)",
+    "aliases": ["जल दिवस", "water day"]
+  },
+  {
+    "id": "global-health-day",
+    "type": "fixed",
+    "month": 4,
+    "day": 7,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व स्वास्थ्य दिवस (World Health Day)",
+    "aliases": ["स्वास्थ्य दिवस", "health day"]
+  },
+  {
+    "id": "global-earth-day",
+    "type": "fixed",
+    "month": 4,
+    "day": 22,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व पृथ्वी दिवस (Earth Day)",
+    "aliases": ["पृथ्वी दिवस", "earth day"]
+  },
+  {
+    "id": "global-mothers-day",
+    "type": "nth_weekday",
+    "month": 5,
+    "weekday": 0,
+    "nth": 2,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "मातृ दिवस (Mother's Day)",
+    "aliases": ["मातृ दिवस", "mother's day", "mothers day"]
+  },
+  {
+    "id": "global-environment-day",
+    "type": "fixed",
+    "month": 6,
+    "day": 5,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व पर्यावरण दिवस (World Environment Day)",
+    "aliases": ["पर्यावरण दिवस", "environment day"]
+  },
+  {
+    "id": "global-fathers-day",
+    "type": "nth_weekday",
+    "month": 6,
+    "weekday": 0,
+    "nth": 3,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "पितृ दिवस (Father's Day)",
+    "aliases": ["पितृ दिवस", "father's day", "fathers day"]
+  },
+  {
+    "id": "global-yoga-day",
+    "type": "fixed",
+    "month": 6,
+    "day": 21,
+    "category": "global",
+    "badges": ["वैश्विक दिवस", "राष्ट्रीय दिवस"],
+    "titleHi": "अंतर्राष्ट्रीय योग दिवस (International Yoga Day)",
+    "aliases": ["योग दिवस", "yoga day"]
+  },
+  {
+    "id": "global-population-day",
+    "type": "fixed",
+    "month": 7,
+    "day": 11,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व जनसंख्या दिवस (World Population Day)",
+    "aliases": ["जनसंख्या दिवस", "population day"]
+  },
+  {
+    "id": "global-friendship-day",
+    "type": "nth_weekday",
+    "month": 8,
+    "weekday": 0,
+    "nth": 1,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "मित्रता दिवस (International Friendship Day)",
+    "aliases": ["मित्रता दिवस", "friendship day"]
+  },
+  {
+    "id": "global-literacy-day",
+    "type": "fixed",
+    "month": 9,
+    "day": 8,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "अंतर्राष्ट्रीय साक्षरता दिवस (International Literacy Day)",
+    "aliases": ["साक्षरता दिवस", "literacy day"]
+  },
+  {
+    "id": "global-ozone-day",
+    "type": "fixed",
+    "month": 9,
+    "day": 16,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व ओजोन संरक्षण दिवस (World Ozone Day)",
+    "aliases": ["ओजोन", "ozone day"]
+  },
+  {
+    "id": "global-rivers-day",
+    "type": "nth_weekday",
+    "month": 9,
+    "weekday": 0,
+    "nth": -1,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व नदी दिवस (World Rivers Day)",
+    "aliases": ["नदी दिवस", "rivers day"]
+  },
+  {
+    "id": "global-food-day",
+    "type": "fixed",
+    "month": 10,
+    "day": 16,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व खाद्य दिवस (World Food Day)",
+    "aliases": ["खाद्य दिवस", "food day"]
+  },
+  {
+    "id": "global-un-day",
+    "type": "fixed",
+    "month": 10,
+    "day": 24,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "संयुक्त राष्ट्र दिवस (United Nations Day)",
+    "aliases": ["संयुक्त राष्ट्र", "united nations"]
+  },
+  {
+    "id": "global-aids-day",
+    "type": "fixed",
+    "month": 12,
+    "day": 1,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "विश्व एड्स दिवस (World AIDS Day)",
+    "aliases": ["एड्स दिवस", "aids day"]
+  },
+  {
+    "id": "global-human-rights",
+    "type": "fixed",
+    "month": 12,
+    "day": 10,
+    "category": "global",
+    "badges": ["वैश्विक दिवस"],
+    "titleHi": "अंतर्राष्ट्रीय मानवाधिकार दिवस (Human Rights Day)",
+    "aliases": ["मानवाधिकार दिवस", "human rights"]
+  },
+  {
+    "id": "hindu-govt-mahashivratri",
+    "type": "hindu_lunar",
+    "monthBase": "माघ",
+    "tithi": "29",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "महाशिवरात्रि (Maha Shivaratri)",
+    "aliases": ["शिवरात्रि", "महाशिवरात्रि", "shivaratri", "shivratri"]
+  },
+  {
+    "id": "hindu-govt-holi",
+    "type": "hindu_lunar",
+    "monthBase": "फाल्गुन",
+    "tithi": "16",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "धुलेंडी / होली (Holi)",
+    "aliases": ["होली", "धुलेंडी", "holi", "dhulandi"]
+  },
+  {
+    "id": "hindu-govt-ramnavami",
+    "type": "hindu_lunar",
+    "monthBase": "चैत्र",
+    "tithi": "9",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "श्री राम नवमी (Ram Navami)",
+    "aliases": ["राम नवमी", "रामनवमी", "ram navami"]
+  },
+  {
+    "id": "hindu-govt-mahavir-jayanti",
+    "type": "hindu_lunar",
+    "monthBase": "चैत्र",
+    "tithi": "13",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "महावीर जयंती (Mahavir Jayanti)",
+    "aliases": ["महावीर जयंती", "mahavir jayanti"]
+  },
+  {
+    "id": "hindu-govt-buddha-purnima",
+    "type": "hindu_lunar",
+    "monthBase": "वैशाख",
+    "tithi": "15",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "बुद्ध पूर्णिमा (Buddha Purnima)",
+    "aliases": ["बुद्ध पूर्णिमा", "buddha purnima", "वैशाख पूर्णिमा"]
+  },
+  {
+    "id": "hindu-govt-janmashtami",
+    "type": "hindu_lunar",
+    "monthBase": "श्रावण",
+    "tithi": "23",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "श्रीकृष्ण जन्माष्टमी (Janmashtami)",
+    "aliases": ["जन्माष्टमी", "janmashtami"]
+  },
+  {
+    "id": "hindu-govt-ganesh-chaturthi",
+    "type": "hindu_lunar",
+    "monthBase": "भाद्रपद",
+    "tithi": "4",
+    "category": "nationalGovt",
+    "badges": ["सरकारी/बैंक अवकाश"],
+    "titleHi": "श्री गणेश चतुर्थी (Ganesh Chaturthi)",
+    "aliases": ["गणेश चतुर्थी", "ganesh chaturthi"]
+  },
+  {
+    "id": "hindu-govt-dussehra",
+    "type": "hindu_lunar",
+    "monthBase": "आश्विन",
+    "tithi": "10",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "विजयादशमी / दशहरा (Dussehra)",
+    "aliases": ["दशहरा", "विजयादशमी", "dussehra", "vijayadashami"]
+  },
+  {
+    "id": "hindu-govt-diwali",
+    "type": "hindu_lunar",
+    "monthBase": "आश्विन",
+    "tithi": "30",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "दीपावली / महालक्ष्मी पूजन (Diwali)",
+    "aliases": ["दीपावली", "दिवाली", "diwali", "deepavali"]
+  },
+  {
+    "id": "hindu-govt-guru-nanak",
+    "type": "hindu_lunar",
+    "monthBase": "कार्तिक",
+    "tithi": "15",
+    "category": "nationalGovt",
+    "badges": ["राजपत्रित अवकाश", "बैंक अवकाश"],
+    "titleHi": "गुरु नानक जयंती / कार्तिक पूर्णिमा (Guru Nanak Jayanti)",
+    "aliases": ["गुरु नानक", "guru nanak", "कार्तिक पूर्णिमा"]
+  }
+]

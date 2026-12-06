@@ -55,6 +55,7 @@ export function renderSettings(container) {
   const notifPrefs = personal.notifications;
   const notifTimeVal = `${String(notifPrefs.hour ?? 6).padStart(2, '0')}:${String(notifPrefs.minute ?? 0).padStart(2, '0')}`;
   const mergedDatesCount = Object.keys(store.mergedEventsMap || {}).length;
+  const hPrefs = store.holidayPrefs || { nationalGovt: true, bank: true, global: true };
 
   const isPresetCity = INDIAN_CITIES.some((c) => c.id === store.location.id);
   const cityOptions = [
@@ -98,6 +99,44 @@ export function renderSettings(container) {
 
         <div style="font-size:0.8rem; color:var(--text-muted);">
           सक्रिय स्थान: <strong>${escapeHtml(store.location.name)}</strong> (${store.location.lat.toFixed(3)}°N, ${store.location.lng.toFixed(3)}°E)
+        </div>
+      </section>
+
+      <!-- Perpetual National, Govt Dept, RBI Bank & Global Observances Control -->
+      <section class="card stack-sm">
+        <h2 class="section-title"><i data-lucide="calendar-check"></i> राष्ट्रीय, बैंक एवं वैश्विक अवकाश (हर वर्ष स्वतः गणना)</h2>
+        <p class="setting-desc">
+          सभी वर्षों के लिए राष्ट्रीय/सरकारी अवकाश, RBI बैंक अवकाश (द्वितीय/चतुर्थ शनिवार व वार्षिक लेखाबंदी) और प्रमुख वैश्विक दिवस बिना डुप्लीकेट के कैलेंडर में जुड़ते हैं।
+        </p>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">राष्ट्रीय एवं सरकारी विभाग अवकाश</div>
+            <div class="setting-desc">गणतंत्र दिवस, स्वतंत्रता दिवस, गांधी जयंती, संविधान दिवस, सेना/विज्ञान/शिक्षक दिवस व राजपत्रित पर्व</div>
+          </div>
+          <button type="button" class="btn btn-sm ${hPrefs.nationalGovt ? 'btn-primary' : ''}" data-holiday-toggle="nationalGovt">
+            ${hPrefs.nationalGovt ? 'चालू ✓' : 'बंद'}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">RBI बैंक अवकाश (Bank Holidays)</div>
+            <div class="setting-desc">प्रत्येक माह का द्वितीय व चतुर्थ शनिवार, १ अप्रैल वार्षिक लेखाबंदी एवं वित्तीय वर्ष समापन</div>
+          </div>
+          <button type="button" class="btn btn-sm ${hPrefs.bank ? 'btn-primary' : ''}" data-holiday-toggle="bank">
+            ${hPrefs.bank ? 'चालू ✓' : 'बंद'}
+          </button>
+        </div>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">प्रमुख वैश्विक दिवस (Global Observances)</div>
+            <div class="setting-desc">अंतर्राष्ट्रीय योग दिवस, पृथ्वी दिवस, महिला दिवस, पर्यावरण दिवस, मातृ व पितृ दिवस</div>
+          </div>
+          <button type="button" class="btn btn-sm ${hPrefs.global ? 'btn-primary' : ''}" data-holiday-toggle="global">
+            ${hPrefs.global ? 'चालू ✓' : 'बंद'}
+          </button>
         </div>
       </section>
 
@@ -309,6 +348,17 @@ export function renderSettings(container) {
       </section>
     </div>
   `;
+
+  // Holiday Category Toggles
+  container.querySelectorAll('[data-holiday-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const key = btn.dataset.holidayToggle;
+      store.setHolidayPrefs({ [key]: !hPrefs[key] });
+      showToast('अवकाश श्रेणी अपडेट की गई');
+      renderSettings(container);
+      refreshIcons(container);
+    });
+  });
 
   // Global Geocoding Search (Multi-line wrapping results)
   const gSearchInput = container.querySelector('#globalCitySearchInput');
