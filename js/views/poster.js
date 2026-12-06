@@ -1,6 +1,7 @@
 import { store } from '../store.js';
 import { personal } from '../personal.js';
 import {
+  POSTER_FORMATS,
   createDefaultPosterState,
   renderPosterCanvas,
   renderPosterControls,
@@ -91,8 +92,16 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
   const canvasWrap = container.querySelector('#posterPageCanvasWrap');
   const sizeBtn = container.querySelector('#posterToggleSizeBtn');
 
+  const syncWrapAspect = () => {
+    const fmt = POSTER_FORMATS[state.formatId] || POSTER_FORMATS.portrait;
+    if (canvasWrap) {
+      canvasWrap.style.aspectRatio = fmt.ratioCss;
+    }
+  };
+
   const redraw = () => {
     try {
+      syncWrapAspect();
       renderPosterCanvas(canvas, state);
     } catch (err) {
       console.error('Poster canvas error:', err);
@@ -103,6 +112,10 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     controlsEl.innerHTML = renderPosterControls(state);
     bindPosterControlEvents(controlsEl, state, {
       onStateChange: redraw,
+      onFormatChange: () => {
+        rebuildControls();
+        redraw();
+      },
       onTemplateChange: () => {
         rebuildControls();
         redraw();
@@ -118,7 +131,6 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     document.fonts.ready.then(() => redraw()).catch(() => {});
   }
 
-  // Back button -> returns to previous view or Calendar
   container.querySelector('#posterPageBackBtn')?.addEventListener('click', () => {
     if (window.history.length > 1) {
       window.history.back();
@@ -127,12 +139,10 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     }
   });
 
-  // Scroll smoothly back to top preview
   container.querySelector('#posterPageTopBtn')?.addEventListener('click', () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   });
 
-  // Expand / Collapse live preview height
   sizeBtn?.addEventListener('click', () => {
     previewExpanded = !previewExpanded;
     canvasWrap?.classList.toggle('is-expanded', previewExpanded);
@@ -143,7 +153,6 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     refreshIcons(sizeBtn);
   });
 
-  // Reset to defaults
   container.querySelector('#posterPageResetBtn')?.addEventListener('click', () => {
     state = createDefaultPosterState(row, options);
     rebuildControls();
@@ -151,7 +160,6 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     showToast('पोस्टर डिफ़ॉल्ट सेटिंग पर रीसेट हुआ');
   });
 
-  // Download PNG
   const downloadBtn = container.querySelector('#posterPageDownloadBtn');
   downloadBtn?.addEventListener('click', async () => {
     const blob = await canvasToPngBlob(canvas);
@@ -159,7 +167,7 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `panchang-poster-${row.isoDate}.png`;
+    a.download = `panchang-${state.formatId}-${row.isoDate}.png`;
     document.body.appendChild(a);
     a.click();
     a.remove();
@@ -167,12 +175,11 @@ export function renderPoster(container, { navigate, targetDate = '', params = ne
     showToast('WhatsApp पोस्टर (PNG) डाउनलोड हुआ!');
   });
 
-  // Share to WhatsApp
   container.querySelector('#posterPageShareBtn')?.addEventListener('click', async () => {
     try {
       const blob = await canvasToPngBlob(canvas);
       if (!blob) return;
-      const fileName = `panchang-poster-${row.isoDate}.png`;
+      const fileName = `panchang-${state.formatId}-${row.isoDate}.png`;
       const file = new File([blob], fileName, { type: 'image/png' });
 
       if (navigator.canShare && navigator.canShare({ files: [file] })) {

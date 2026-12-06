@@ -1,15 +1,15 @@
 {
   "name": "भारतीय पंचांग | Bharatiya Panchang",
   "short_name": "पंचांग",
-  "description": "Offline-ready Vikram Samvat & Hindu Tithi Panchang with festivals, converter, and calendar sync.",
+  "description": "विक्रम संवत एवं हिन्दू तिथि कैलेंडर, लाइव चौघड़िया व होरा, नक्षत्र, पर्व सूची, व्रत कथा, जप माला और ऑफलाइन PWA",
   "start_url": "./index.html#/calendar",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "orientation": "any",
   "background_color": "#0b0d12",
-  "theme_color": "#e65100",
-  "lang": "hi-IN",
-  "categories": ["utilities", "lifestyle", "productivity"],
+  "theme_color": "#0b0d12",
+  "lang": "hi",
+  "categories": ["lifestyle", "utilities", "reference"],
   "icons": [
     {
       "src": "./assets/icons/icon.svg",
@@ -20,19 +20,34 @@
   ],
   "shortcuts": [
     {
-      "name": "आज का पंचांग",
+      "name": "आज का पंचांग व चौघड़िया",
       "short_name": "आज",
-      "url": "./index.html#/today"
+      "description": "आज की तिथि, नक्षत्र, चौघड़िया और होरा देखें",
+      "url": "./index.html#/today",
+      "icons": [{ "src": "./assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {
-      "name": "मासिक कैलेंडर",
-      "short_name": "कैलेंडर",
-      "url": "./index.html#/calendar"
+      "name": "१०८ जप माला व शुभ मुहूर्त",
+      "short_name": "जप माला",
+      "description": "१०८ जप माला काउंटर, संकल्प व मुहूर्त खोजें",
+      "url": "./index.html#/tools",
+      "icons": [{ "src": "./assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     },
     {
-      "name": "पर्व एवं व्रत",
+      "name": "आगामी पर्व एवं व्रत",
       "short_name": "पर्व",
-      "url": "./index.html#/festivals"
+      "description": "एकादशी, पूर्णिमा, अमावस्या और सभी पर्व",
+      "url": "./index.html#/festivals",
+      "icons": [{ "src": "./assets/icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }]
     }
-  ]
+  ],
+  "share_target": {
+    "action": "./index.html",
+    "method": "GET",
+    "params": {
+      "title": "shared_title",
+      "text": "shared_text",
+      "url": "shared_url"
+    }
+  }
 }

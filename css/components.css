@@ -1,6 +1,22 @@
 /* ==========================================================================
-   UI COMPONENTS — Bharatiya Panchang Pro v3.2
+   UI COMPONENTS — Bharatiya Panchang Pro v3.5
    ========================================================================== */
+
+/* --- EMBED WIDGET MODE (#/widget?embed=1) --- */
+body.is-widget-page .sidebar,
+body.is-widget-page .topbar,
+body.is-widget-page .bottom-nav {
+  display: none !important;
+}
+
+body.is-widget-page .workspace {
+  margin-left: 0 !important;
+}
+
+body.is-widget-page .main-content {
+  padding: 10px !important;
+  max-width: 100% !important;
+}
 
 /* --- BUTTONS & ICON BUTTONS --- */
 .btn {
@@ -280,7 +296,6 @@
   height: 14px;
 }
 
-/* Uniform font size for Row 1 (कार्तिक • तिथि २७) and Row 2 (विक्रम संवत २०८३ • कलियुग वर्ष ५१२८) */
 .hero-tithi,
 .hero-samvat-row {
   font-family: var(--font-display);
@@ -464,7 +479,7 @@
   color: var(--text-muted);
 }
 
-/* --- LIVE MUHURAT & CHOGHADIYA WIDGETS --- */
+/* --- LIVE MUHURAT, CHOGHADIYA & HORA WIDGETS --- */
 .live-choghadiya-banner {
   display: flex;
   align-items: center;
@@ -535,6 +550,46 @@
   color: var(--text-secondary);
   font-weight: 600;
 }
+
+/* --- SANKALPA BOX & HABIT HEATMAP --- */
+.sankalpa-box {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  line-height: 1.65;
+  padding: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+  border-left: 4px solid var(--accent);
+  color: var(--text-primary);
+}
+
+.habit-heatmap-grid {
+  display: grid;
+  grid-template-columns: repeat(28, minmax(0, 1fr));
+  gap: 4px;
+}
+
+@media (max-width: 600px) {
+  .habit-heatmap-grid {
+    grid-template-columns: repeat(14, minmax(0, 1fr));
+  }
+}
+
+.habit-cell {
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 10px;
+  min-height: 10px;
+  border-radius: 3px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-subtle);
+}
+
+.habit-cell.level-1 { background: rgba(255, 143, 38, 0.28); border-color: transparent; }
+.habit-cell.level-2 { background: rgba(255, 143, 38, 0.55); border-color: transparent; }
+.habit-cell.level-3 { background: rgba(255, 143, 38, 0.82); border-color: transparent; }
+.habit-cell.level-4 { background: var(--accent); border-color: transparent; }
 
 /* --- CALENDAR TOOLBAR & 3-DROPDOWN BAR --- */
 .calendar-toolbar {
@@ -683,7 +738,6 @@
   background: linear-gradient(135deg, var(--bg-elevated) 49%, var(--bg-surface) 51%);
 }
 
-/* Passed days visual indicator */
 .day-cell.is-past {
   opacity: 0.62;
   background: var(--bg-surface);
@@ -793,6 +847,13 @@
   height: 7px;
   border-radius: 50%;
   background: var(--success);
+}
+
+.dot-panchak {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
 @media (max-width: 760px) {

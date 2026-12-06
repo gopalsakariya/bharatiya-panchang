@@ -1,11 +1,12 @@
-const CACHE_VERSION = 'panchang-pro-v10';
-const DATA_CACHE = 'panchang-data-v10';
+const CACHE_VERSION = 'panchang-pro-v11';
+const DATA_CACHE = 'panchang-data-v11';
 
 const APP_SHELL = [
   './',
   './index.html',
   './manifest.json',
   './data/backup.json',
+  './data/kathas.json',
   './assets/icons/icon.svg',
   './css/tokens.css',
   './css/layout.css',
@@ -13,6 +14,9 @@ const APP_SHELL = [
   './css/android-native.css',
   './js/config.js',
   './js/astronomy.js',
+  './js/audio.js',
+  './js/qr.js',
+  './js/kathas.js',
   './js/personal.js',
   './js/shareCard.js',
   './js/voice.js',
@@ -26,7 +30,8 @@ const APP_SHELL = [
   './js/views/festivals.js',
   './js/views/tools.js',
   './js/views/settings.js',
-  './js/views/poster.js'
+  './js/views/poster.js',
+  './js/views/widget.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -55,7 +60,6 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
 
-  // API data & backup JSON: Network-first with cache fallback
   if (url.hostname.includes('opensheet.elk.sh') || url.pathname.endsWith('/data/backup.json')) {
     event.respondWith(
       fetch(request)
@@ -71,7 +75,6 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // App shell & CDN assets: Cache-first with background refresh
   event.respondWith(
     caches.match(request).then((cached) => {
       const networkFetch = fetch(request)

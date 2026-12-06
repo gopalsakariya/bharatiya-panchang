@@ -1,6 +1,7 @@
 import { WEEKDAYS } from '../config.js';
 import { store } from '../store.js';
 import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
+import { getDayAstronomy } from '../astronomy.js';
 import {
   escapeHtml,
   formatDigits,
@@ -59,7 +60,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     (w, i) => `<div class="weekday-head ${i === 0 ? 'is-sun' : ''}">${escapeHtml(w.short)}</div>`
   ).join('');
 
-  // Leading offset ghost cells
   const firstRow = monthObj.rows[0];
   const dayOffset = firstRow ? getDayOffset(firstRow.weekday) : 0;
   const cells = [];
@@ -74,8 +74,8 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
 
   let monthFamilyMatches = [];
 
-  // Month day cells
   monthObj.rows.forEach((row) => {
+    const astro = getDayAstronomy(row.isoDate, store.location.lat, store.location.lng);
     const classes = ['day-cell'];
     if (row.isToday) classes.push('is-today');
     else if (row.isPast) classes.push('is-past');
@@ -99,13 +99,15 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
         ? `<span class="day-past-mark" title="बीत चुका दिन" aria-hidden="true">✕</span>`
         : '';
 
-    const hasDots = row.hasFestival || isSaved || familyEvents.length > 0 || hasPersonalNote;
+    const hasDots =
+      row.hasFestival || isSaved || familyEvents.length > 0 || hasPersonalNote || astro.isPanchak;
     const dots = hasDots
       ? `<div class="day-dots">
            ${row.hasFestival ? '<span class="dot-festival" title="पर्व/विशेष"></span>' : ''}
            ${familyEvents.length > 0 ? '<span class="dot-family" title="परिवार तिथि"></span>' : ''}
            ${hasPersonalNote ? '<span class="dot-note" title="निजी नोट"></span>' : ''}
            ${isSaved ? '<span class="dot-bookmark" title="बुकमार्क"></span>' : ''}
+           ${astro.isPanchak ? `<span class="dot-panchak" title="${escapeHtml(astro.panchakName)}"></span>` : ''}
          </div>`
       : '';
 
@@ -114,7 +116,7 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
         type="button"
         class="${classes.join(' ')}"
         data-day-row-id="${row.id}"
-        aria-label="${escapeHtml(`${row.monthHi} तिथि ${row.tithi}, ${gregShort}${row.isPast ? ' (बीत चुका)' : ''}${row.hasFestival ? ', ' + row.combinedNotes : ''}`)}"
+        aria-label="${escapeHtml(`${row.monthHi} तिथि ${row.tithi}, ${gregShort}${row.isPast ? ' (बीत चुका)' : ''}${astro.isPanchak ? ', ' + astro.panchakName : ''}${row.hasFestival ? ', ' + row.combinedNotes : ''}`)}"
       >
         ${pastMarkHtml}
         ${dots}
@@ -124,7 +126,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     `);
   });
 
-  // Trailing ghost cells
   const remainder = (dayOffset + monthObj.rows.length) % 7;
   if (remainder !== 0) {
     for (let i = 0; i < 7 - remainder; i++) {
@@ -136,7 +137,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     }
   }
 
-  // Below-grid festivals list: clicking opens Dedicated Festival Information Popup
   const monthFestivals = monthObj.rows.filter((r) => r.hasFestival);
   const festivalsHtml = monthFestivals.length
     ? monthFestivals
@@ -275,12 +275,13 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-family" style="display:inline-block;"></span> परिवार तिथि</span>
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-note" style="display:inline-block;"></span> निजी नोट</span>
           <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-bookmark" style="display:inline-block;"></span> बुकमार्क</span>
+          <span style="display:inline-flex; align-items:center; gap:6px;"><span class="dot-panchak" style="display:inline-block;"></span> पंचक</span>
         </div>
       </section>
 
       ${monthFamilySection}
 
-      <!-- Month Festivals (Clicking opens Dedicated Festival Info Popup with all years/tithis) -->
+      <!-- Month Festivals -->
       <section class="card">
         <div class="section-header">
           <h2 class="section-title"><i data-lucide="scroll-text"></i> ${escapeHtml(monthObj.nameHi)} माह के पर्व एवं व्रत</h2>
@@ -312,7 +313,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
   container.querySelector('#prevMonthBtn')?.addEventListener('click', () => stepMonth(-1));
   container.querySelector('#nextMonthBtn')?.addEventListener('click', () => stepMonth(1));
 
-  // Year Dropdown
   container.querySelector('#calYearSelect')?.addEventListener('change', (e) => {
     const targetYear = e.target.value;
     const yearMonths = store.months.filter((m) => m.year === targetYear);
@@ -324,14 +324,12 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     }
   });
 
-  // Month Dropdown
   container.querySelector('#calMonthSelect')?.addEventListener('change', (e) => {
     selectedRowId = null;
     store.setSelectedMonth(Number(e.target.value));
     rerender();
   });
 
-  // Tithi Dropdown -> highlight & open Day popup (with top "पूर्ण तिथि देखें" button)
   container.querySelector('#calTithiSelect')?.addEventListener('change', (e) => {
     if (!e.target.value) return;
     const row = store.rows[Number(e.target.value)];
@@ -350,7 +348,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
 
   container.querySelector('#calPrintBtn')?.addEventListener('click', () => window.print());
 
-  // Click any day cell in grid -> open Day popup
   container.querySelectorAll('[data-day-row-id]').forEach((el) => {
     el.addEventListener('click', () => {
       const row = store.rows[Number(el.dataset.dayRowId)];
@@ -361,7 +358,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     });
   });
 
-  // Click any festival in below list -> open Dedicated Festival Info popup
   container.querySelectorAll('[data-fest-row-id]').forEach((el) => {
     el.addEventListener('click', () => {
       const row = store.rows[Number(el.dataset.festRowId)];
@@ -373,12 +369,10 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     });
   });
 
-  // Ghost cells navigate adjacent month
   container.querySelectorAll('.day-cell.is-ghost[data-step]').forEach((el) => {
     el.addEventListener('click', () => stepMonth(Number(el.dataset.step)));
   });
 
-  // Mobile horizontal swipe
   const matrix = container.querySelector('#daysMatrix');
   if (matrix) {
     let startX = 0;
@@ -404,7 +398,6 @@ export function renderCalendar(container, { openDayModal, openFestivalModal, nav
     );
   }
 
-  // Keyboard arrow navigation
   if (keyAbortController) keyAbortController.abort();
   keyAbortController = new AbortController();
   window.addEventListener(

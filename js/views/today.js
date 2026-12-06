@@ -2,6 +2,7 @@ import { store } from '../store.js';
 import { personal, FAMILY_EVENT_TYPES } from '../personal.js';
 import { getDayAstronomy, formatTimeIST, formatRange } from '../astronomy.js';
 import { openPosterEditor } from '../shareCard.js';
+import { getMatchingKathasForRow, openKathaReader } from '../kathas.js';
 import { speakDayPanchang, isSpeaking } from '../voice.js';
 import {
   escapeHtml,
@@ -17,7 +18,7 @@ import {
   refreshIcons
 } from '../utils.js';
 
-let choghadiyaTab = 'day'; // 'day' | 'night'
+let muhuratTab = 'chog-day'; // 'chog-day' | 'chog-night' | 'hora-day' | 'hora-night'
 
 function getCountdownBadge(baseISO, targetISO, useDev) {
   const diff = daysBetweenISO(baseISO, targetISO);
@@ -45,9 +46,6 @@ function getQualityBadge(quality) {
   return '<span class="badge badge-bad">अशुभ</span>';
 }
 
-/**
- * Collect all combined details (sheet festivals + family tithis + personal note) for a row
- */
 function getCombinedHighlightsForRow(row) {
   if (!row) return [];
   const items = [];
@@ -66,9 +64,6 @@ function getCombinedHighlightsForRow(row) {
   return items;
 }
 
-/**
- * Find today's highlights (if any) AND the next upcoming date with any festival, note, or family event
- */
 function getBannerHighlightCards(baseISO) {
   const cards = [];
   const todayRow = store.byDate.get(baseISO);
@@ -168,6 +163,8 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
         <div style="display:flex; gap:8px; flex-wrap:wrap;">
           <span class="hero-pill"><i data-lucide="${pillIcon}"></i> ${escapeHtml(pillText)}</span>
           <span class="hero-pill"><i data-lucide="map-pin"></i> ${escapeHtml(store.location.name)}</span>
+          ${astro.sankrantiName ? `<span class="hero-pill" style="background:rgba(255,213,79,0.28); color:#fff8e1;">☀ ${escapeHtml(astro.sankrantiName)}</span>` : ''}
+          ${astro.isPanchak ? `<span class="hero-pill" style="background:rgba(248,113,113,0.32);">⚠ ${escapeHtml(astro.panchakName)}</span>` : ''}
         </div>
         <span class="hero-pill" title="नया हिन्दू दिन प्रातः ४:१५ बजे से प्रारंभ होता है"><i data-lucide="sunrise"></i> नया दिन ४:१५ AM</span>
       </div>
@@ -179,16 +176,16 @@ export function buildHeroBannerHtml(row, { mode = 'today', useDev = false } = {}
 
       <div class="hero-meta-grid">
         <div class="hero-meta-box">
-          <div class="hero-meta-label">ऋतु • चंद्रमा</div>
+          <div class="hero-meta-label">नक्षत्र एवं नित्य योग</div>
+          <div class="hero-meta-value">${escapeHtml(astro.nakshatra.nameHi)} (पद ${escapeHtml(formatDigits(astro.nakshatra.pada, useDev))}) • ${escapeHtml(astro.yoga.nameHi)}</div>
+        </div>
+        <div class="hero-meta-box">
+          <div class="hero-meta-label">ऋतु • चंद्रमा (${escapeHtml(astro.chandraRashi.nameHi)})</div>
           <div class="hero-meta-value">${escapeHtml(row.ritu || '—')} • ${astro.moon.emoji} ${escapeHtml(formatDigits(astro.moon.illumination, useDev))}%</div>
         </div>
         <div class="hero-meta-box">
           <div class="hero-meta-label">सूर्योदय / सूर्यास्त</div>
           <div class="hero-meta-value">${escapeHtml(formatTimeIST(astro.sunrise, useDev))} / ${escapeHtml(formatTimeIST(astro.sunset, useDev))}</div>
-        </div>
-        <div class="hero-meta-box">
-          <div class="hero-meta-label">राहुकाल</div>
-          <div class="hero-meta-value">${escapeHtml(formatRange(astro.rahuKaal.start, astro.rahuKaal.end, useDev))}</div>
         </div>
       </div>
 
@@ -280,7 +277,7 @@ export function bindHeroBannerEvents(container, row, { openDayModal, openFestiva
   });
 }
 
-function buildChoghadiyaSlotsHtml(slots, activeSlot, useDev) {
+function buildMuhuratSlotsHtml(slots, activeSlot, useDev) {
   return slots
     .map((slot) => {
       const isNow = activeSlot && activeSlot.start.getTime() === slot.start.getTime();
@@ -329,12 +326,18 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
   const familyMatches = personal.getFamilyEventsForRow(activeRow);
   const existingNote = personal.getNote(activeRow.isoDate);
 
+  const isEkadashi =
+    String(activeRow.tithi || '').split(',').map((t) => t.trim()).includes('11') ||
+    /एकादशी|ekadashi/i.test(activeRow.combinedNotes || '');
+  const paranaWindow = isEkadashi
+    ? formatRange(astro.tomorrowSunrise, new Date(astro.tomorrowSunrise.getTime() + 2.5 * 3600000), d)
+    : '';
+
   const bookmarkedRows = [...store.bookmarks]
     .map((iso) => store.byDate.get(iso))
     .filter(Boolean)
     .sort((a, b) => a.isoDate.localeCompare(b.isoDate));
 
-  // Back + Prev/Next day navigation when inspecting a specific clicked Tithi
   const contextBarHtml = isCustomDay
     ? `
       <div class="day-context-bar no-print">
@@ -358,15 +361,14 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     `
     : '';
 
-  // Live Active Choghadiya banner
   const liveChoghadiyaHtml = astro.activeChoghadiya
     ? `
       <div class="live-choghadiya-banner quality-${astro.activeChoghadiya.quality}">
         <div>
           <div style="font-size:0.76rem; font-weight:700; color:var(--text-secondary); text-transform:uppercase;">
-            अभी चल रहा चौघड़िया (${astro.activeChoghadiya.period === 'day' ? 'दिन' : 'रात्रि'})
+            अभी चल रहा चौघड़िया (${astro.activeChoghadiya.period === 'day' ? 'दिन' : 'रात्रि'}) ${astro.activeHora ? `• सक्रिय होरा: ${escapeHtml(astro.activeHora.hi)}` : ''}
           </div>
-          <div style="font-size:1.2rem; font-weight:800; margin-top:2px;">
+          <div style="font-size:1.18rem; font-weight:800; margin-top:2px;">
             ${escapeHtml(astro.activeChoghadiya.hi)} चौघड़िया • ${escapeHtml(formatRange(astro.activeChoghadiya.start, astro.activeChoghadiya.end, d))}
           </div>
           <div style="font-size:0.82rem; color:var(--text-secondary);">
@@ -381,7 +383,6 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     `
     : '';
 
-  // Day Festivals + Family Tithi + Inline Personal Note & Vrat Card
   const familyBlockHtml = familyMatches.length
     ? `
       <div class="dialog-family-box">
@@ -399,16 +400,19 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
   const festBlockHtml = activeRow.hasFestival
     ? `
       <div class="dialog-notes-box">
-        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px; flex-wrap:wrap;">
           <span style="font-weight:700; color:var(--festival);">इस दिन के पर्व एवं विशेष</span>
-          <button type="button" class="btn btn-sm btn-soft no-print" id="todayFestYearsBtn" style="padding:3px 10px; font-size:0.75rem;">
-            सभी संवत तिथियाँ →
-          </button>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <span id="todayKathaBtnSlot"></span>
+            <button type="button" class="btn btn-sm btn-soft no-print" id="todayFestYearsBtn" style="padding:3px 10px; font-size:0.75rem;">
+              सभी संवत तिथियाँ →
+            </button>
+          </div>
         </div>
         <ul>${activeRow.noteItems.map((item) => `<li>${escapeHtml(item)}</li>`).join('')}</ul>
       </div>
     `
-    : '';
+    : `<div id="todayKathaBtnSlot"></div>`;
 
   const dayDetailsCardHtml = `
     <section class="card stack-sm">
@@ -429,6 +433,15 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           </button>
         </div>
       </div>
+
+      ${
+        paranaWindow
+          ? `<div class="detail-kv" style="border-left:4px solid var(--success);">
+               <div class="detail-kv-label">एकादशी पारण समय (अगले दिन द्वादशी व्रत खोलने का मुहूर्त)</div>
+               <div class="detail-kv-val" style="color:var(--success);">अगले प्रातः ${escapeHtml(paranaWindow)}</div>
+             </div>`
+          : ''
+      }
 
       ${festBlockHtml}
       ${familyBlockHtml}
@@ -497,7 +510,14 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     `
     : '';
 
-  const activeSlots = choghadiyaTab === 'night' ? astro.nightChoghadiya : astro.dayChoghadiya;
+  const getSlotsForTab = (tabId) => {
+    if (tabId === 'chog-night') return { slots: astro.nightChoghadiya, active: astro.activeChoghadiya };
+    if (tabId === 'hora-day') return { slots: astro.dayHora, active: astro.activeHora };
+    if (tabId === 'hora-night') return { slots: astro.nightHora, active: astro.activeHora };
+    return { slots: astro.dayChoghadiya, active: astro.activeChoghadiya };
+  };
+
+  const currentSlotSet = getSlotsForTab(muhuratTab);
 
   container.innerHTML = `
     <div class="stack-md">
@@ -506,10 +526,50 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
       <!-- Hero Panchang Card -->
       ${buildHeroBannerHtml(activeRow, { mode: 'today', useDev: d })}
 
-      <!-- Live Muhurat, Astronomy & Choghadiya Engine -->
+      <!-- Panch-Anga (Tithi, Vara, Nakshatra, Yoga, Karana) + Rashi & Alerts -->
       <section class="card">
         <div class="section-header">
-          <h2 class="section-title"><i data-lucide="clock-3"></i> मुहूर्त, सूर्योदय एवं चौघड़िया (${escapeHtml(store.location.name)})</h2>
+          <h2 class="section-title"><i data-lucide="compass"></i> पञ्चाङ्ग तत्व (नक्षत्र, योग, करण व राशि)</h2>
+          <div style="display:flex; gap:6px; flex-wrap:wrap;">
+            ${astro.sankrantiName ? `<span class="badge badge-accent">☀ ${escapeHtml(astro.sankrantiName)}</span>` : ''}
+            ${astro.isPanchak ? `<span class="badge badge-bad">⚠ ${escapeHtml(astro.panchakName)}</span>` : ''}
+            ${astro.isBhadra ? '<span class="badge badge-bad">⚠ भद्रा (विष्टि करण)</span>' : ''}
+          </div>
+        </div>
+
+        <div class="grid-4">
+          <div class="detail-kv">
+            <div class="detail-kv-label">नक्षत्र एवं चरण</div>
+            <div class="detail-kv-val">${escapeHtml(astro.nakshatra.nameHi)} • पद ${escapeHtml(formatDigits(astro.nakshatra.pada, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">देवता: ${escapeHtml(astro.nakshatra.deity)} • स्वामी: ${escapeHtml(astro.nakshatra.lord)}</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">नित्य योग एवं करण</div>
+            <div class="detail-kv-val">${escapeHtml(astro.yoga.nameHi)} • ${escapeHtml(astro.karana.nameHi)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">योग फल: ${astro.yoga.isAuspicious ? 'शुभ योग' : 'सामान्य/सावधानी'}</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">चंद्र राशि एवं सूर्य राशि</div>
+            <div class="detail-kv-val">${astro.chandraRashi.emoji} ${escapeHtml(astro.chandraRashi.nameHi)} • ${astro.suryaRashi.emoji} ${escapeHtml(astro.suryaRashi.nameHi)}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">चंद्र कला: ${escapeHtml(astro.moon.nameHi)} (${escapeHtml(formatDigits(astro.moon.illumination, d))}%)</div>
+          </div>
+
+          <div class="detail-kv">
+            <div class="detail-kv-label">पंचक व भद्रा स्थिति</div>
+            <div class="detail-kv-val" style="color:${astro.isPanchak || astro.isBhadra ? 'var(--danger)' : 'var(--success)'};">
+              ${astro.isPanchak ? escapeHtml(astro.panchakName) : astro.isBhadra ? 'भद्रा सक्रिय' : 'पंचक एवं भद्रा मुक्त ✓'}
+            </div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">वार: ${escapeHtml(activeRow.weekday || '—')}</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Live Muhurat, Astronomy, Choghadiya & 24-Hour Planetary Hora -->
+      <section class="card">
+        <div class="section-header">
+          <h2 class="section-title"><i data-lucide="clock-3"></i> मुहूर्त, चौघड़िया एवं २४ घंटे की होरा (${escapeHtml(store.location.name)})</h2>
           <button type="button" class="btn btn-sm no-print" id="changeCityBtn">
             <i data-lucide="map-pin"></i> शहर बदलें
           </button>
@@ -539,22 +599,24 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           </div>
 
           <div class="detail-kv">
-            <div class="detail-kv-label">चंद्र कला एवं गुलिक काल</div>
-            <div class="detail-kv-val">${astro.moon.emoji} ${escapeHtml(astro.moon.nameHi)} (${escapeHtml(formatDigits(astro.moon.illumination, d))}%)</div>
-            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">गुलिक: ${escapeHtml(formatRange(astro.gulikaKaal.start, astro.gulikaKaal.end, d))}</div>
+            <div class="detail-kv-label">गुलिक काल एवं सक्रिय होरा</div>
+            <div class="detail-kv-val">${escapeHtml(formatRange(astro.gulikaKaal.start, astro.gulikaKaal.end, d))}</div>
+            <div style="font-size:0.74rem; color:var(--text-muted); margin-top:2px;">होरा: ${astro.activeHora ? escapeHtml(astro.activeHora.hi) : '—'}</div>
           </div>
         </div>
 
         <div class="section-header" style="margin-bottom:10px;">
-          <span style="font-weight:700; font-size:0.94rem;">चौघड़िया सारणी</span>
+          <span style="font-weight:700; font-size:0.94rem;">चौघड़िया व ग्रह होरा सारणी</span>
           <div class="chip-row no-print">
-            <button type="button" class="chip ${choghadiyaTab === 'day' ? 'active' : ''}" data-chog-tab="day">दिन का चौघड़िया</button>
-            <button type="button" class="chip ${choghadiyaTab === 'night' ? 'active' : ''}" data-chog-tab="night">रात्रि का चौघड़िया</button>
+            <button type="button" class="chip ${muhuratTab === 'chog-day' ? 'active' : ''}" data-muhurat-tab="chog-day">दिन चौघड़िया</button>
+            <button type="button" class="chip ${muhuratTab === 'chog-night' ? 'active' : ''}" data-muhurat-tab="chog-night">रात्रि चौघड़िया</button>
+            <button type="button" class="chip ${muhuratTab === 'hora-day' ? 'active' : ''}" data-muhurat-tab="hora-day">दिन होरा (१२)</button>
+            <button type="button" class="chip ${muhuratTab === 'hora-night' ? 'active' : ''}" data-muhurat-tab="hora-night">रात्रि होरा (१२)</button>
           </div>
         </div>
 
         <div class="choghadiya-grid" id="choghadiyaGrid">
-          ${buildChoghadiyaSlotsHtml(activeSlots, astro.activeChoghadiya, d)}
+          ${buildMuhuratSlotsHtml(currentSlotSet.slots, currentSlotSet.active, d)}
         </div>
       </section>
 
@@ -613,14 +675,23 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
 
   bindHeroBannerEvents(container, activeRow, { openDayModal, openFestivalModal, navigate });
 
-  // Choghadiya Day / Night switcher
-  container.querySelectorAll('[data-chog-tab]').forEach((btn) => {
+  // Inject Vrat Katha button if today/selected Tithi has a matching Katha
+  getMatchingKathasForRow(activeRow).then((kathas) => {
+    const slot = container.querySelector('#todayKathaBtnSlot');
+    if (slot && kathas.length > 0) {
+      slot.innerHTML = `<button type="button" class="btn btn-sm btn-primary no-print" id="todayReadKathaBtn">📖 ${escapeHtml(kathas[0].title)} पढ़ें</button>`;
+      slot.querySelector('#todayReadKathaBtn')?.addEventListener('click', () => openKathaReader(kathas[0]));
+    }
+  });
+
+  // Choghadiya & Hora 4-tab switcher
+  container.querySelectorAll('[data-muhurat-tab]').forEach((btn) => {
     btn.addEventListener('click', () => {
-      choghadiyaTab = btn.dataset.chogTab;
-      container.querySelectorAll('[data-chog-tab]').forEach((c) => c.classList.toggle('active', c === btn));
+      muhuratTab = btn.dataset.muhuratTab;
+      container.querySelectorAll('[data-muhurat-tab]').forEach((c) => c.classList.toggle('active', c === btn));
       const grid = container.querySelector('#choghadiyaGrid');
-      const slots = choghadiyaTab === 'night' ? astro.nightChoghadiya : astro.dayChoghadiya;
-      if (grid) grid.innerHTML = buildChoghadiyaSlotsHtml(slots, astro.activeChoghadiya, d);
+      const set = getSlotsForTab(muhuratTab);
+      if (grid) grid.innerHTML = buildMuhuratSlotsHtml(set.slots, set.active, d);
     });
   });
 

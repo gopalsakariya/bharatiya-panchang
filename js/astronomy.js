@@ -1,249 +1,511 @@
 import { parseLocalISO, formatDigits } from './utils.js';
 
 const RAD = Math.PI / 180;
-const DAY_MS = 86400000;
-const J1970 = 2440588;
-const J2000 = 2451545;
-const OBLIQUITY = RAD * 23.4397;
-const SYNODIC_MONTH = 29.53058867;
-const KNOWN_NEW_MOON_JD = 2451550.25972;
+const DEG = 180 / Math.PI;
 
-// Choghadiya definitions
-const CHOGHADIYA_META = {
-  amrit: { key: 'amrit', hi: 'अमृत', en: 'Amrit', quality: 'best', desc: 'सर्वोत्तम (सभी शुभ कार्य)' },
-  shubh: { key: 'shubh', hi: 'शुभ', en: 'Shubh', quality: 'good', desc: 'उत्तम (धार्मिक व मांगलिक)' },
-  labh:  { key: 'labh',  hi: 'लाभ', en: 'Labh',  quality: 'good', desc: 'लाभदायक (व्यापार व शिक्षा)' },
-  char:  { key: 'char',  hi: 'चर',  en: 'Char',  quality: 'neutral', desc: 'सामान्य (यात्रा हेतु श्रेष्ठ)' },
-  udveg: { key: 'udveg', hi: 'उद्वेग', en: 'Udveg', quality: 'bad', desc: 'अशुभ (सरकारी कार्य हेतु ठीक)' },
-  kaal:  { key: 'kaal',  hi: 'काल', en: 'Kaal',  quality: 'bad', desc: 'त्याज्य (शुभ कार्य न करें)' },
-  rog:   { key: 'rog',   hi: 'रोग', en: 'Rog',   quality: 'bad', desc: 'अशुभ (नया कार्य टालें)' }
-};
-
-const DAY_CYCLE = ['udveg', 'char', 'labh', 'amrit', 'kaal', 'shubh', 'rog'];
-const DAY_START_IDX = [0, 3, 6, 2, 5, 1, 4]; // Sun..Sat
-
-const NIGHT_CYCLE = ['shubh', 'amrit', 'char', 'rog', 'kaal', 'labh', 'udveg'];
-const NIGHT_START_IDX = [0, 2, 4, 6, 1, 3, 5]; // Sun..Sat
-
-// 0-indexed 1/8th daytime slots for Sun..Sat
-const RAHU_SLOT = [7, 1, 6, 4, 5, 3, 2];
-const YAMA_SLOT = [4, 3, 2, 1, 0, 6, 5];
-const GULIKA_SLOT = [6, 5, 4, 3, 2, 1, 0];
-
-function toJulian(date) {
-  return date.valueOf() / DAY_MS - 0.5 + J1970;
-}
-
-function fromJulian(j) {
-  return new Date((j + 0.5 - J1970) * DAY_MS);
-}
-
-function toDays(date) {
-  return toJulian(date) - J2000;
-}
-
-function solarMeanAnomaly(d) {
-  return RAD * (357.5291 + 0.98560028 * d);
-}
-
-function eclipticLongitude(M) {
-  const C = RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M));
-  const P = RAD * 102.9372;
-  return M + C + P + Math.PI;
-}
-
-function sunDeclination(L) {
-  return Math.asin(Math.sin(OBLIQUITY) * Math.sin(L));
-}
-
-function julianCycle(d, lw) {
-  return Math.round(d - 0.0009 - lw / (2 * Math.PI));
-}
-
-function approxTransit(Ht, lw, n) {
-  return 0.0009 + (Ht + lw) / (2 * Math.PI) + n;
-}
-
-function solarTransitJ(ds, M, L) {
-  return J2000 + ds + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
-}
-
-function hourAngle(h, phi, dec) {
-  const cosH = (Math.sin(h) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-  return Math.acos(Math.max(-1, Math.min(1, cosH)));
+function normalizeDeg(deg) {
+  return ((deg % 360) + 360) % 360;
 }
 
 /**
- * Compute Sunrise, Sunset, Solar Noon for a local Date & coordinates
+ * NOAA Solar Calculator for exact local Sunrise, Sunset & Solar Noon
  */
-export function getSunTimes(localDate, lat, lng) {
-  const noon = new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate(), 12, 0, 0);
-  const lw = RAD * -lng;
-  const phi = RAD * lat;
+export function getSunTimes(isoDate, lat = 23.0225, lng = 72.5714) {
+  const dt = parseLocalISO(isoDate) || new Date();
+  const year = dt.getFullYear();
+  const month = dt.getMonth() + 1;
+  const day = dt.getDate();
 
-  const d = toDays(noon);
-  const n = julianCycle(d, lw);
-  const ds = approxTransit(0, lw, n);
-  const M = solarMeanAnomaly(ds);
-  const L = eclipticLongitude(M);
-  const dec = sunDeclination(L);
+  const a = Math.floor((14 - month) / 12);
+  const y = year + 4800 - a;
+  const m = month + 12 * a - 3;
+  const jdn =
+    day +
+    Math.floor((153 * m + 2) / 5) +
+    365 * y +
+    Math.floor(y / 4) -
+    Math.floor(y / 100) +
+    Math.floor(y / 400) -
+    32045;
 
-  const jNoon = solarTransitJ(ds, M, L);
-  const w = hourAngle(-0.833 * RAD, phi, dec);
-  const a = approxTransit(w, lw, n);
-  const jSet = solarTransitJ(a, M, L);
-  const jRise = jNoon - (jSet - jNoon);
+  const n = jdn - 2451545.0 + 0.0008;
+  const jStar = n - lng / 360;
+  const M = (357.5291 + 0.98560028 * jStar) % 360;
+  const C =
+    1.9148 * Math.sin(M * RAD) +
+    0.02 * Math.sin(2 * M * RAD) +
+    0.0003 * Math.sin(3 * M * RAD);
+  const lambda = (M + C + 180 + 102.9372) % 360;
+  const jTransit =
+    2451545.0 +
+    jStar +
+    0.0053 * Math.sin(M * RAD) -
+    0.0069 * Math.sin(2 * lambda * RAD);
+
+  const sinDec = Math.sin(lambda * RAD) * Math.sin(23.4397 * RAD);
+  const cosDec = Math.cos(Math.asin(sinDec));
+  const cosOmega =
+    (Math.sin(-0.833 * RAD) - Math.sin(lat * RAD) * sinDec) /
+    (Math.cos(lat * RAD) * cosDec);
+
+  if (cosOmega < -1 || cosOmega > 1) {
+    const base = new Date(year, month - 1, day, 6, 30);
+    const set = new Date(year, month - 1, day, 18, 30);
+    return { sunrise: base, sunset: set, solarNoon: new Date(year, month - 1, day, 12, 30) };
+  }
+
+  const omega = Math.acos(cosOmega) * DEG;
+  const jRise = jTransit - omega / 360;
+  const jSet = jTransit + omega / 360;
+
+  const jdToDate = (jd) => new Date((jd - 2440587.5) * 86400000);
 
   return {
-    sunrise: fromJulian(jRise),
-    sunset: fromJulian(jSet),
-    solarNoon: fromJulian(jNoon)
+    sunrise: jdToDate(jRise),
+    sunset: jdToDate(jSet),
+    solarNoon: jdToDate(jTransit)
   };
 }
 
 /**
- * Compute Moon phase, illumination %, and Paksha
+ * Sidereal Solar & Lunar Longitudes (Lahiri / Chitrapaksha Ayanamsa)
+ * Used for Nakshatra, Pada, Yoga, Karana, Rashi, Panchak, Bhadra & Sankranti
  */
-export function getMoonPhase(localDate) {
-  const noon = new Date(localDate.getFullYear(), localDate.getMonth(), localDate.getDate(), 12, 0, 0);
-  const jd = toJulian(noon);
-  const age = (((jd - KNOWN_NEW_MOON_JD) % SYNODIC_MONTH) + SYNODIC_MONTH) % SYNODIC_MONTH;
-  const fraction = age / SYNODIC_MONTH; // 0 = New Moon, 0.5 = Full Moon
-  const illumination = Math.round(((1 - Math.cos(fraction * 2 * Math.PI)) / 2) * 100);
+const NAKSHATRAS = [
+  { nameHi: 'अश्विनी', deity: 'अश्विनी कुमार', lord: 'केतु', auspicious: true },
+  { nameHi: 'भरणी', deity: 'यमराज', lord: 'शुक्र', auspicious: false },
+  { nameHi: 'कृत्तिका', deity: 'अग्नि देव', lord: 'सूर्य', auspicious: false },
+  { nameHi: 'रोहिणी', deity: 'प्रजापति ब्रह्मा', lord: 'चंद्र', auspicious: true },
+  { nameHi: 'मृगशिरा', deity: 'सोम (चंद्र)', lord: 'मंगल', auspicious: true },
+  { nameHi: 'आर्द्रा', deity: 'भगवान रुद्र', lord: 'राहु', auspicious: false },
+  { nameHi: 'पुनर्वसु', deity: 'माता अदिति', lord: 'गुरु', auspicious: true },
+  { nameHi: 'पुष्य', deity: 'बृहस्पति', lord: 'शनि', auspicious: true },
+  { nameHi: 'आश्लेषा', deity: 'नाग देवता', lord: 'बुध', auspicious: false },
+  { nameHi: 'मघा', deity: 'पितृ गण', lord: 'केतु', auspicious: false },
+  { nameHi: 'पूर्वाफाल्गुनी', deity: 'भग (आदित्य)', lord: 'शुक्र', auspicious: false },
+  { nameHi: 'उत्तराफाल्गुनी', deity: 'अर्यमा', lord: 'सूर्य', auspicious: true },
+  { nameHi: 'हस्त', deity: 'सविता (सूर्य)', lord: 'चंद्र', auspicious: true },
+  { nameHi: 'चित्रा', deity: 'त्वष्टा (विश्वकर्मा)', lord: 'मंगल', auspicious: true },
+  { nameHi: 'स्वाति', deity: 'वायु देव', lord: 'राहु', auspicious: true },
+  { nameHi: 'विशाखा', deity: 'इंद्राग्नि', lord: 'गुरु', auspicious: false },
+  { nameHi: 'अनुराधा', deity: 'मित्र देव', lord: 'शनि', auspicious: true },
+  { nameHi: 'ज्येष्ठा', deity: 'देवराज इंद्र', lord: 'बुध', auspicious: false },
+  { nameHi: 'मूल', deity: 'निरृति', lord: 'केतु', auspicious: false },
+  { nameHi: 'पूर्वाषाढ़ा', deity: 'जल देवता', lord: 'शुक्र', auspicious: false },
+  { nameHi: 'उत्तराषाढ़ा', deity: 'विश्वेदेवा', lord: 'सूर्य', auspicious: true },
+  { nameHi: 'श्रवण', deity: 'भगवान विष्णु', lord: 'चंद्र', auspicious: true },
+  { nameHi: 'धनिष्ठा', deity: 'अष्ट वसु', lord: 'मंगल', auspicious: true },
+  { nameHi: 'शतभिषा', deity: 'वरुण देव', lord: 'राहु', auspicious: true },
+  { nameHi: 'पूर्वाभाद्रपद', deity: 'अजैकपाद', lord: 'गुरु', auspicious: false },
+  { nameHi: 'उत्तराभाद्रपद', deity: 'अहिर्बुध्न्य', lord: 'शनि', auspicious: true },
+  { nameHi: 'रेवती', deity: 'पूषा देव', lord: 'बुध', auspicious: true }
+];
+
+const NITYA_YOGAS = [
+  { nameHi: 'विष्कुम्भ', auspicious: false },
+  { nameHi: 'प्रीति', auspicious: true },
+  { nameHi: 'आयुष्मान्', auspicious: true },
+  { nameHi: 'सौभाग्य', auspicious: true },
+  { nameHi: 'शोभन', auspicious: true },
+  { nameHi: 'अतिगण्ड', auspicious: false },
+  { nameHi: 'सुकर्मा', auspicious: true },
+  { nameHi: 'धृति', auspicious: true },
+  { nameHi: 'शूल', auspicious: false },
+  { nameHi: 'गण्ड', auspicious: false },
+  { nameHi: 'वृद्धि', auspicious: true },
+  { nameHi: 'ध्रुव', auspicious: true },
+  { nameHi: 'व्याघात', auspicious: false },
+  { nameHi: 'हर्षण', auspicious: true },
+  { nameHi: 'वज्र', auspicious: false },
+  { nameHi: 'सिद्धि', auspicious: true },
+  { nameHi: 'व्यतीपात', auspicious: false },
+  { nameHi: 'वरीयान्', auspicious: true },
+  { nameHi: 'परिघ', auspicious: false },
+  { nameHi: 'शिव', auspicious: true },
+  { nameHi: 'सिद्ध', auspicious: true },
+  { nameHi: 'साध्य', auspicious: true },
+  { nameHi: 'शुभ', auspicious: true },
+  { nameHi: 'शुक्ल', auspicious: true },
+  { nameHi: 'ब्रह्म', auspicious: true },
+  { nameHi: 'इन्द्र', auspicious: true },
+  { nameHi: 'वैधृति', auspicious: false }
+];
+
+const MOVABLE_KARANAS = ['बव', 'बालव', 'कौलव', 'तैतिल', 'गर', 'वणिज', 'विष्टि (भद्रा)'];
+
+const RASHIS = [
+  { nameHi: 'मेष', emoji: '♈' },
+  { nameHi: 'वृषभ', emoji: '♉' },
+  { nameHi: 'मिथुन', emoji: '♊' },
+  { nameHi: 'कर्क', emoji: '♋' },
+  { nameHi: 'सिंह', emoji: '♌' },
+  { nameHi: 'कन्या', emoji: '♍' },
+  { nameHi: 'तुला', emoji: '♎' },
+  { nameHi: 'वृश्चिक', emoji: '♏' },
+  { nameHi: 'धनु', emoji: '♐' },
+  { nameHi: 'मकर', emoji: '♑' },
+  { nameHi: 'कुम्भ', emoji: '♒' },
+  { nameHi: 'मीन', emoji: '♓' }
+];
+
+const SANKRANTI_NAMES = [
+  'मेष संक्रांति (सौर नववर्ष)',
+  'वृषभ संक्रांति',
+  'मिथुन संक्रांति',
+  'कर्क संक्रांति (दक्षिणायन)',
+  'सिंह संक्रांति',
+  'कन्या संक्रांति',
+  'तुला संक्रांति',
+  'वृश्चिक संक्रांति',
+  'धनु संक्रांति',
+  'मकर संक्रांति (उत्तरायण)',
+  'कुम्भ संक्रांति',
+  'मीन संक्रांति'
+];
+
+const PANCHAK_BY_WEEKDAY = [
+  'रोग पंचक',   // Sunday
+  'राज पंचक',   // Monday
+  'अग्नि पंचक', // Tuesday
+  'दोषरहित पंचक', // Wednesday
+  'नृप पंचक',   // Thursday
+  'चोर पंचक',   // Friday
+  'मृत्यु पंचक' // Saturday
+];
+
+export function getSiderealPositions(dateObj) {
+  const jd = dateObj.getTime() / 86400000 + 2440587.5;
+  const d = jd - 2451545.0; // Days since J2000.0
+  const T = d / 36525.0;
+
+  // Lahiri (Chitrapaksha) Ayanamsa (~24.22° in 2026)
+  const ayanamsa = 23.856808 + 1.3969713 * T;
+
+  // Sun tropical longitude
+  const M = normalizeDeg(357.529109 + 0.98560028 * d);
+  const L0 = normalizeDeg(280.46646 + 0.98564736 * d);
+  const C =
+    1.914602 * Math.sin(M * RAD) +
+    0.019993 * Math.sin(2 * M * RAD) +
+    0.000289 * Math.sin(3 * M * RAD);
+  const sunTrop = normalizeDeg(L0 + C);
+  const sunSid = normalizeDeg(sunTrop - ayanamsa);
+
+  // Moon tropical longitude (Meeus truncated lunar theory)
+  const Lm = normalizeDeg(218.3164477 + 13.17639648 * d);
+  const Mm = normalizeDeg(134.9633964 + 13.06499295 * d);
+  const D = normalizeDeg(297.8501921 + 12.19074912 * d);
+  const F = normalizeDeg(93.272095 + 13.22935024 * d);
+
+  const moonTrop = normalizeDeg(
+    Lm +
+      6.288774 * Math.sin(Mm * RAD) +
+      1.274027 * Math.sin((2 * D - Mm) * RAD) +
+      0.658314 * Math.sin(2 * D * RAD) +
+      0.213618 * Math.sin(2 * Mm * RAD) -
+      0.185116 * Math.sin(M * RAD) -
+      0.114332 * Math.sin(2 * F * RAD) +
+      0.058793 * Math.sin((2 * D - 2 * Mm) * RAD) +
+      0.057066 * Math.sin((2 * D - M - Mm) * RAD) +
+      0.053322 * Math.sin((2 * D + Mm) * RAD)
+  );
+  const moonSid = normalizeDeg(moonTrop - ayanamsa);
+
+  // 1. Nakshatra & Pada
+  const nakSpan = 360 / 27; // 13.333333°
+  const nakIdx = Math.floor(moonSid / nakSpan) % 27;
+  const nakOffset = moonSid - nakIdx * nakSpan;
+  const pada = Math.floor(nakOffset / (nakSpan / 4)) + 1;
+  const nakMeta = NAKSHATRAS[nakIdx];
+
+  // 2. Nitya Yoga
+  const yogaSum = normalizeDeg(sunSid + moonSid);
+  const yogaIdx = Math.floor(yogaSum / nakSpan) % 27;
+  const yogaMeta = NITYA_YOGAS[yogaIdx];
+
+  // 3. Karana (half-tithi = 6°)
+  const elongation = normalizeDeg(moonSid - sunSid);
+  const karanaHalfIdx = Math.floor(elongation / 6); // 0..59
+  let karanaName = '';
+  if (karanaHalfIdx === 0) karanaName = 'किंस्तुघ्न';
+  else if (karanaHalfIdx === 57) karanaName = 'शकुनि';
+  else if (karanaHalfIdx === 58) karanaName = 'चतुष्पद';
+  else if (karanaHalfIdx === 59) karanaName = 'नाग';
+  else karanaName = MOVABLE_KARANAS[(karanaHalfIdx - 1) % 7];
+
+  const isBhadra = karanaName.includes('भद्रा');
+
+  // 4. Rashis
+  const chandraRashiIdx = Math.floor(moonSid / 30) % 12;
+  const suryaRashiIdx = Math.floor(sunSid / 30) % 12;
+
+  // 5. Panchak (Moon from Dhanishta 3rd pada = 293.3333° to end of Revati = 360°)
+  const isPanchak = moonSid >= 293.333333;
+  const panchakName = isPanchak ? PANCHAK_BY_WEEKDAY[dateObj.getDay()] : '';
+
+  return {
+    sunSid,
+    moonSid,
+    nakshatra: {
+      index: nakIdx + 1,
+      nameHi: nakMeta.nameHi,
+      pada,
+      deity: nakMeta.deity,
+      lord: nakMeta.lord,
+      isAuspicious: nakMeta.auspicious
+    },
+    yoga: {
+      index: yogaIdx + 1,
+      nameHi: yogaMeta.nameHi,
+      isAuspicious: yogaMeta.auspicious
+    },
+    karana: {
+      index: karanaHalfIdx + 1,
+      nameHi: karanaName,
+      isBhadra
+    },
+    chandraRashi: { index: chandraRashiIdx + 1, ...RASHIS[chandraRashiIdx] },
+    suryaRashi: { index: suryaRashiIdx + 1, ...RASHIS[suryaRashiIdx] },
+    isPanchak,
+    panchakName,
+    isBhadra
+  };
+}
+
+/**
+ * Moon Phase, Age & Illumination %
+ */
+export function getMoonPhaseInfo(isoDate) {
+  const dt = parseLocalISO(isoDate) || new Date();
+  const noon = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate(), 12, 0, 0);
+  const synodicMonth = 29.53058867;
+  const knownNewMoon = Date.UTC(2000, 0, 6, 18, 14, 0);
+  const daysSince = (noon.getTime() - knownNewMoon) / 86400000;
+  const age = ((daysSince % synodicMonth) + synodicMonth) % synodicMonth;
+  const phase = age / synodicMonth;
+  const illumination = Math.round(((1 - Math.cos(2 * Math.PI * phase)) / 2) * 100);
 
   let nameHi = 'शुक्ल पक्ष';
-  let emoji = '🌔';
+  let emoji = '🌒';
 
-  if (fraction < 0.03 || fraction > 0.97) {
+  if (phase < 0.03 || phase >= 0.97) {
     nameHi = 'अमावस्या';
     emoji = '🌑';
-  } else if (fraction < 0.22) {
+  } else if (phase < 0.22) {
     nameHi = 'शुक्ल बाल चंद्र';
     emoji = '🌒';
-  } else if (fraction < 0.28) {
+  } else if (phase < 0.28) {
     nameHi = 'शुक्ल अष्टमी';
     emoji = '🌓';
-  } else if (fraction < 0.47) {
-    nameHi = 'शुक्ल पक्ष';
+  } else if (phase < 0.47) {
+    nameHi = 'शुक्ल वृद्धि चंद्र';
     emoji = '🌔';
-  } else if (fraction < 0.53) {
+  } else if (phase < 0.53) {
     nameHi = 'पूर्णिमा';
     emoji = '🌕';
-  } else if (fraction < 0.72) {
-    nameHi = 'कृष्ण पक्ष';
+  } else if (phase < 0.72) {
+    nameHi = 'कृष्ण क्षीण चंद्र';
     emoji = '🌖';
-  } else if (fraction < 0.78) {
+  } else if (phase < 0.78) {
     nameHi = 'कृष्ण अष्टमी';
     emoji = '🌗';
   } else {
-    nameHi = 'कृष्ण क्षीण चंद्र';
+    nameHi = 'कृष्ण अमावस्या समीप';
     emoji = '🌘';
   }
 
-  return {
-    ageDays: Math.round(age * 10) / 10,
-    fraction,
-    illumination,
-    paksha: fraction < 0.5 ? 'शुक्ल पक्ष' : 'कृष्ण पक्ष',
-    nameHi,
-    emoji
-  };
-}
-
-export function formatTimeIST(date, useDev = false) {
-  if (!(date instanceof Date) || Number.isNaN(date.valueOf())) return '—';
-  const str = date.toLocaleTimeString('en-IN', {
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: true
-  });
-  return formatDigits(str.toUpperCase(), useDev);
-}
-
-export function formatRange(start, end, useDev = false) {
-  return `${formatTimeIST(start, useDev)} – ${formatTimeIST(end, useDev)}`;
+  return { age: Math.round(age * 10) / 10, phase, illumination, nameHi, emoji };
 }
 
 /**
- * Full Vedic Muhurat & Choghadiya report for any ISO date + location
+ * Choghadiya Engine (8 Day + 8 Night dynamic slots)
  */
-export function getDayAstronomy(isoDate, lat, lng) {
-  const baseDate = parseLocalISO(isoDate) || new Date();
-  const nextDate = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate() + 1);
-  const weekdayIdx = baseDate.getDay(); // 0=Sun .. 6=Sat
+const CHOGHADIYA_META = {
+  Amrit: { hi: 'अमृत', quality: 'best', desc: 'सभी शुभ कार्यों के लिए सर्वोत्तम' },
+  Shubh: { hi: 'शुभ', quality: 'good', desc: 'विवाह, पूजा व मंगल कार्य हेतु शुभ' },
+  Labh: { hi: 'लाभ', quality: 'good', desc: 'नया व्यापार, शिक्षा व निवेश हेतु शुभ' },
+  Char: { hi: 'चर', quality: 'neutral', desc: 'यात्रा एवं गतिशील कार्यों हेतु ठीक' },
+  Udveg: { hi: 'उद्वेग', quality: 'bad', desc: 'मानसिक तनाव — शुभ कार्य टालें' },
+  Rog: { hi: 'रोग', quality: 'bad', desc: 'स्वास्थ्य व विवाद भय — अशुभ' },
+  Kaal: { hi: 'काल', quality: 'bad', desc: 'हानि व विलंब — नए कार्य वर्जित' }
+};
 
-  const todaySun = getSunTimes(baseDate, lat, lng);
-  const tomorrowSun = getSunTimes(nextDate, lat, lng);
+const DAY_CHOGHADIYA_ORDER = [
+  ['Udveg', 'Char', 'Labh', 'Amrit', 'Kaal', 'Shubh', 'Rog', 'Udveg'],
+  ['Amrit', 'Kaal', 'Shubh', 'Rog', 'Udveg', 'Char', 'Labh', 'Amrit'],
+  ['Rog', 'Udveg', 'Char', 'Labh', 'Amrit', 'Kaal', 'Shubh', 'Rog'],
+  ['Labh', 'Amrit', 'Kaal', 'Shubh', 'Rog', 'Udveg', 'Char', 'Labh'],
+  ['Shubh', 'Rog', 'Udveg', 'Char', 'Labh', 'Amrit', 'Kaal', 'Shubh'],
+  ['Char', 'Labh', 'Amrit', 'Kaal', 'Shubh', 'Rog', 'Udveg', 'Char'],
+  ['Kaal', 'Shubh', 'Rog', 'Udveg', 'Char', 'Labh', 'Amrit', 'Kaal']
+];
 
-  const dayMs = todaySun.sunset - todaySun.sunrise;
-  const nightMs = tomorrowSun.sunrise - todaySun.sunset;
-  const daySlotMs = dayMs / 8;
-  const nightSlotMs = nightMs / 8;
+const NIGHT_CHOGHADIYA_ORDER = [
+  ['Shubh', 'Amrit', 'Char', 'Rog', 'Kaal', 'Labh', 'Udveg', 'Shubh'],
+  ['Char', 'Rog', 'Kaal', 'Labh', 'Udveg', 'Shubh', 'Amrit', 'Char'],
+  ['Kaal', 'Labh', 'Udveg', 'Shubh', 'Amrit', 'Char', 'Rog', 'Kaal'],
+  ['Udveg', 'Shubh', 'Amrit', 'Char', 'Rog', 'Kaal', 'Labh', 'Udveg'],
+  ['Amrit', 'Char', 'Rog', 'Kaal', 'Labh', 'Udveg', 'Shubh', 'Amrit'],
+  ['Rog', 'Kaal', 'Labh', 'Udveg', 'Shubh', 'Amrit', 'Char', 'Rog'],
+  ['Labh', 'Udveg', 'Shubh', 'Amrit', 'Char', 'Rog', 'Kaal', 'Labh']
+];
 
-  // Build 8 Day Choghadiya slots
-  const dayChoghadiya = [];
-  const dStart = DAY_START_IDX[weekdayIdx];
-  for (let i = 0; i < 8; i++) {
-    const typeKey = DAY_CYCLE[(dStart + i) % 7];
-    dayChoghadiya.push({
-      ...CHOGHADIYA_META[typeKey],
-      period: 'day',
-      start: new Date(todaySun.sunrise.getTime() + i * daySlotMs),
-      end: new Date(todaySun.sunrise.getTime() + (i + 1) * daySlotMs)
-    });
-  }
+/**
+ * 24-Hour Planetary Hora Engine (12 Day + 12 Night slots)
+ */
+const HORA_PLANETS = [
+  { key: 'Sun', hi: 'सूर्य होरा', lordHi: 'सूर्य देव', quality: 'neutral', desc: 'राजकीय कार्य, उच्च अधिकारियों से भेंट व आत्मबल हेतु' },
+  { key: 'Venus', hi: 'शुक्र होरा', lordHi: 'शुक्र देव', quality: 'best', desc: 'विवाह, कला, वस्त्र-आभूषण क्रय व आनंद हेतु सर्वोत्तम' },
+  { key: 'Mercury', hi: 'बुध होरा', lordHi: 'बुध देव', quality: 'good', desc: 'विद्या, व्यापार, लेखन, हिसाब व यात्रा हेतु शुभ' },
+  { key: 'Moon', hi: 'चंद्र होरा', lordHi: 'चंद्र देव', quality: 'good', desc: 'मन की शांति, जल कार्य, गृह कार्य व सौम्य कार्यों हेतु' },
+  { key: 'Saturn', hi: 'शनि होरा', lordHi: 'शनि देव', quality: 'bad', desc: 'कठिन श्रम व लोहा-मशीनरी हेतु — नए मांगलिक कार्य टालें' },
+  { key: 'Jupiter', hi: 'गुरु होरा', lordHi: 'बृहस्पति देव', quality: 'best', desc: 'धर्म, विवाह, शिक्षा, मंत्र दीक्षा व निवेश हेतु सर्वोत्तम' },
+  { key: 'Mars', hi: 'मंगल होरा', lordHi: 'मंगल देव', quality: 'bad', desc: 'साहस व भूमि कार्य हेतु — वाद-विवाद एवं यात्रा से बचें' }
+];
 
-  // Build 8 Night Choghadiya slots
-  const nightChoghadiya = [];
-  const nStart = NIGHT_START_IDX[weekdayIdx];
-  for (let i = 0; i < 8; i++) {
-    const typeKey = NIGHT_CYCLE[(nStart + i) % 7];
-    nightChoghadiya.push({
-      ...CHOGHADIYA_META[typeKey],
-      period: 'night',
-      start: new Date(todaySun.sunset.getTime() + i * nightSlotMs),
-      end: new Date(todaySun.sunset.getTime() + (i + 1) * nightSlotMs)
-    });
-  }
+// Weekday (0=Sun..6=Sat) -> starting index in HORA_PLANETS
+const WEEKDAY_START_HORA = [0, 3, 6, 2, 5, 1, 4];
 
-  const slotRange = (idx) => ({
-    start: new Date(todaySun.sunrise.getTime() + idx * daySlotMs),
-    end: new Date(todaySun.sunrise.getTime() + (idx + 1) * daySlotMs)
+const RAHU_SEGMENT = [8, 2, 7, 5, 6, 4, 3];
+const YAMAGANDA_SEGMENT = [5, 4, 3, 2, 1, 7, 6];
+const GULIKA_SEGMENT = [7, 6, 5, 4, 3, 2, 1];
+
+export function getDayAstronomy(isoDate, lat = 23.0225, lng = 72.5714, now = new Date()) {
+  const dt = parseLocalISO(isoDate) || new Date();
+  const dow = dt.getDay();
+
+  const todaySun = getSunTimes(isoDate, lat, lng);
+  const nextDate = new Date(dt.getFullYear(), dt.getMonth(), dt.getDate() + 1);
+  const nextISO = `${nextDate.getFullYear()}-${String(nextDate.getMonth() + 1).padStart(2, '0')}-${String(nextDate.getDate()).padStart(2, '0')}`;
+  const tomorrowSun = getSunTimes(nextISO, lat, lng);
+
+  const sunriseMs = todaySun.sunrise.getTime();
+  const sunsetMs = todaySun.sunset.getTime();
+  const nextSunriseMs = tomorrowSun.sunrise.getTime();
+
+  const dayDuration = sunsetMs - sunriseMs;
+  const nightDuration = nextSunriseMs - sunsetMs;
+  const daySlotMs = dayDuration / 8;
+  const nightSlotMs = nightDuration / 8;
+
+  const dayChoghadiya = DAY_CHOGHADIYA_ORDER[dow].map((key, idx) => ({
+    key,
+    ...CHOGHADIYA_META[key],
+    start: new Date(sunriseMs + idx * daySlotMs),
+    end: new Date(sunriseMs + (idx + 1) * daySlotMs),
+    period: 'day'
+  }));
+
+  const nightChoghadiya = NIGHT_CHOGHADIYA_ORDER[dow].map((key, idx) => ({
+    key,
+    ...CHOGHADIYA_META[key],
+    start: new Date(sunsetMs + idx * nightSlotMs),
+    end: new Date(sunsetMs + (idx + 1) * nightSlotMs),
+    period: 'night'
+  }));
+
+  // 24 Planetary Horas
+  const startHoraIdx = WEEKDAY_START_HORA[dow];
+  const dayHoraMs = dayDuration / 12;
+  const nightHoraMs = nightDuration / 12;
+
+  const dayHora = Array.from({ length: 12 }, (_, idx) => {
+    const planet = HORA_PLANETS[(startHoraIdx + idx) % 7];
+    return {
+      ...planet,
+      hourNum: idx + 1,
+      start: new Date(sunriseMs + idx * dayHoraMs),
+      end: new Date(sunriseMs + (idx + 1) * dayHoraMs),
+      period: 'day'
+    };
   });
 
-  // Abhijit Muhurat: 1/15th of daytime centered at Solar Noon
-  const muhuratHalfMs = (dayMs / 15) / 2;
+  const nightHora = Array.from({ length: 12 }, (_, idx) => {
+    const planet = HORA_PLANETS[(startHoraIdx + 12 + idx) % 7];
+    return {
+      ...planet,
+      hourNum: idx + 13,
+      start: new Date(sunsetMs + idx * nightHoraMs),
+      end: new Date(sunsetMs + (idx + 1) * nightHoraMs),
+      period: 'night'
+    };
+  });
+
+  const makeOctant = (segNum) => ({
+    start: new Date(sunriseMs + (segNum - 1) * daySlotMs),
+    end: new Date(sunriseMs + segNum * daySlotMs)
+  });
+
+  const rahuKaal = makeOctant(RAHU_SEGMENT[dow]);
+  const yamaganda = makeOctant(YAMAGANDA_SEGMENT[dow]);
+  const gulikaKaal = makeOctant(GULIKA_SEGMENT[dow]);
+
+  const noonMs = todaySun.solarNoon.getTime();
+  const abhijitHalf = dayDuration / 30;
   const abhijit = {
-    start: new Date(todaySun.solarNoon.getTime() - muhuratHalfMs),
-    end: new Date(todaySun.solarNoon.getTime() + muhuratHalfMs),
-    isWednesday: weekdayIdx === 3
+    start: new Date(noonMs - abhijitHalf),
+    end: new Date(noonMs + abhijitHalf),
+    isWednesday: dow === 3
   };
 
-  // Find active Choghadiya if current time falls within this day's Sunrise -> Next Sunrise
-  const now = new Date();
-  const allSlots = [...dayChoghadiya, ...nightChoghadiya];
-  const activeChoghadiya =
-    allSlots.find((s) => now >= s.start && now < s.end) || null;
-  const remainingMinutes = activeChoghadiya
-    ? Math.max(1, Math.round((activeChoghadiya.end - now) / 60000))
-    : null;
+  // Sidereal Panchang elements at Sunrise + Sankranti detection
+  const sidToday = getSiderealPositions(todaySun.sunrise);
+  const sidTomorrow = getSiderealPositions(tomorrowSun.sunrise);
+  const sankrantiName =
+    sidToday.suryaRashi.index !== sidTomorrow.suryaRashi.index
+      ? SANKRANTI_NAMES[sidTomorrow.suryaRashi.index - 1]
+      : '';
 
-  const dayHours = Math.floor(dayMs / 3600000);
-  const dayMins = Math.round((dayMs % 3600000) / 60000);
+  // Active Choghadiya & Active Hora
+  const nowMs = now.getTime();
+  const allChog = [...dayChoghadiya, ...nightChoghadiya];
+  const activeChoghadiya =
+    allChog.find((s) => nowMs >= s.start.getTime() && nowMs < s.end.getTime()) || null;
+  const remainingMinutes = activeChoghadiya
+    ? Math.max(1, Math.round((activeChoghadiya.end.getTime() - nowMs) / 60000))
+    : 0;
+
+  const allHoras = [...dayHora, ...nightHora];
+  const activeHora =
+    allHoras.find((h) => nowMs >= h.start.getTime() && nowMs < h.end.getTime()) || null;
+
+  const totalMins = Math.round(dayDuration / 60000);
+  const dayLengthText = `${Math.floor(totalMins / 60)} घं ${totalMins % 60} मि`;
 
   return {
     sunrise: todaySun.sunrise,
     sunset: todaySun.sunset,
     solarNoon: todaySun.solarNoon,
-    dayLengthText: `${dayHours} घं ${dayMins} मि`,
-    rahuKaal: slotRange(RAHU_SLOT[weekdayIdx]),
-    yamaganda: slotRange(YAMA_SLOT[weekdayIdx]),
-    gulikaKaal: slotRange(GULIKA_SLOT[weekdayIdx]),
+    tomorrowSunrise: tomorrowSun.sunrise,
+    dayLengthMs: dayDuration,
+    dayLengthText,
+    moon: getMoonPhaseInfo(isoDate),
+    ...sidToday,
+    sankrantiName,
     abhijit,
+    rahuKaal,
+    yamaganda,
+    gulikaKaal,
     dayChoghadiya,
     nightChoghadiya,
     activeChoghadiya,
     remainingMinutes,
-    moon: getMoonPhase(baseDate)
+    dayHora,
+    nightHora,
+    activeHora
   };
+}
+
+export function formatTimeIST(dateObj, useDev = false) {
+  if (!(dateObj instanceof Date) || Number.isNaN(dateObj.getTime())) return '--:--';
+  const str = dateObj.toLocaleTimeString('en-IN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true
+  });
+  return useDev ? formatDigits(str.toUpperCase(), true) : str.toUpperCase();
+}
+
+export function formatRange(start, end, useDev = false) {
+  return `${formatTimeIST(start, useDev)} – ${formatTimeIST(end, useDev)}`;
 }

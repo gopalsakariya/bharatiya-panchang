@@ -13,6 +13,8 @@ const THEME_META_COLORS = {
   light: '#f5f7fa'
 };
 
+const CUSTOM_API_KEY = 'bp_custom_api_url_v3';
+
 class PanchangStore {
   constructor() {
     this.rows = [];
@@ -25,6 +27,7 @@ class PanchangStore {
     this.status = 'loading'; // loading | live | backup | cached | offline | error
     this.lastUpdated = localStorage.getItem(CONFIG.STORAGE_KEYS.UPDATED_AT) || '';
     this.errorMessage = '';
+    this.customApiUrl = localStorage.getItem(CUSTOM_API_KEY) || '';
 
     this.theme = localStorage.getItem(CONFIG.STORAGE_KEYS.THEME) || 'dark';
     this.lang = localStorage.getItem(CONFIG.STORAGE_KEYS.LANG) || 'hi';
@@ -42,6 +45,38 @@ class PanchangStore {
 
   notify(event = 'update') {
     this.listeners.forEach((fn) => fn(event, this));
+  }
+
+  getActiveApiUrl() {
+    return this.customApiUrl && this.customApiUrl.trim() ? this.customApiUrl.trim() : CONFIG.API_URL;
+  }
+
+  async setCustomApiUrl(url) {
+    const clean = String(url || '').trim();
+    this.customApiUrl = clean;
+    if (clean) {
+      localStorage.setItem(CUSTOM_API_KEY, clean);
+    } else {
+      localStorage.removeItem(CUSTOM_API_KEY);
+    }
+    return this.syncFromNetwork(false, null);
+  }
+
+  importCustomRows(rawRows) {
+    if (!Array.isArray(rawRows) || rawRows.length === 0) {
+      throw new Error('फाइल में वैध पंचांग पंक्तियाँ नहीं मिलीं');
+    }
+    const rawStr = JSON.stringify(rawRows);
+    const nowStamp = new Date().toISOString();
+    localStorage.setItem(CONFIG.STORAGE_KEYS.DATA, rawStr);
+    localStorage.setItem(CONFIG.STORAGE_KEYS.UPDATED_AT, nowStamp);
+    this.lastUpdated = nowStamp;
+    this.status = 'live';
+    this.errorMessage = '';
+    this._hydrate(rawRows);
+    this.jumpToDate(this.todayISO, false);
+    this.notify('ready');
+    return rawRows.length;
   }
 
   /**
@@ -178,7 +213,7 @@ class PanchangStore {
 
   async syncFromNetwork(hasCached = false, previousRaw = null) {
     try {
-      const response = await fetch(CONFIG.API_URL, { cache: 'no-store' });
+      const response = await fetch(this.getActiveApiUrl(), { cache: 'no-store' });
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const freshData = await response.json();

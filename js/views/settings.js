@@ -4,6 +4,43 @@ import { personal } from '../personal.js';
 import { canInstallPwa, triggerPwaInstall } from '../app.js';
 import { escapeHtml, formatDigits, showToast, refreshIcons } from '../utils.js';
 
+function parseCsvToPanchangRows(csvText) {
+  const lines = String(csvText || '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter(Boolean);
+  if (lines.length < 2) throw new Error('CSV फाइल खाली है');
+
+  const splitCsvLine = (line) => {
+    const cols = [];
+    let cur = '';
+    let inQuotes = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (ch === '"') {
+        inQuotes = !inQuotes;
+      } else if (ch === ',' && !inQuotes) {
+        cols.push(cur.trim());
+        cur = '';
+      } else {
+        cur += ch;
+      }
+    }
+    cols.push(cur.trim());
+    return cols;
+  };
+
+  const headers = splitCsvLine(lines[0]);
+  return lines.slice(1).map((line) => {
+    const vals = splitCsvLine(line);
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = vals[idx] ?? '';
+    });
+    return obj;
+  });
+}
+
 export function renderSettings(container) {
   const d = store.useDevanagariDigits;
   const updatedText = store.lastUpdated
@@ -14,6 +51,8 @@ export function renderSettings(container) {
     : 'अभी तक सिंक नहीं हुआ';
 
   const installAvailable = canInstallPwa();
+  const notifPrefs = personal.notifications;
+  const notifTimeVal = `${String(notifPrefs.hour ?? 6).padStart(2, '0')}:${String(notifPrefs.minute ?? 0).padStart(2, '0')}`;
 
   const cityOptions = INDIAN_CITIES.map(
     (c) =>
@@ -28,7 +67,7 @@ export function renderSettings(container) {
       <section class="card stack-sm">
         <h2 class="section-title"><i data-lucide="map-pin"></i> स्थान एवं सूर्योदय सेटिंग</h2>
         <p class="setting-desc">
-          सूर्योदय, सूर्यास्त, लाइव चौघड़िया, अभिजित मुहूर्त और राहुकाल आपके चुने हुए शहर के अनुसार गणना किए जाते हैं।
+          सूर्योदय, सूर्यास्त, लाइव चौघड़िया, होरा, अभिजित मुहूर्त और राहुकाल आपके चुने हुए शहर के अनुसार गणना किए जाते हैं।
         </p>
 
         <div class="grid-2" style="align-items:center;">
@@ -44,6 +83,25 @@ export function renderSettings(container) {
 
         <div style="font-size:0.8rem; color:var(--text-muted);">
           सक्रिय स्थान: <strong>${escapeHtml(store.location.name)}</strong> (${store.location.lat.toFixed(3)}°N, ${store.location.lng.toFixed(3)}°E)
+        </div>
+      </section>
+
+      <!-- Daily Morning Panchang & Family Tithi Notifications -->
+      <section class="card stack-sm">
+        <h2 class="section-title"><i data-lucide="bell-ring"></i> प्रातःकालीन पंचांग एवं पर्व रिमाइंडर</h2>
+
+        <div class="setting-row">
+          <div>
+            <div class="setting-title">दैनिक पंचांग नोटिफिकेशन</div>
+            <div class="setting-desc">आज की तिथि, पर्व और परिवार तिथि की सूचना पाएँ</div>
+          </div>
+          <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+            <input type="time" id="notifTimeInput" class="text-input" style="width:auto; padding:6px 10px;" value="${escapeHtml(notifTimeVal)}">
+            <button type="button" class="btn btn-sm ${notifPrefs.enabled ? 'btn-primary' : ''}" id="toggleNotifBtn">
+              ${notifPrefs.enabled ? 'चालू ✓' : 'चालू करें'}
+            </button>
+            <button type="button" class="btn btn-sm" id="testNotifBtn">टेस्ट</button>
+          </div>
         </div>
       </section>
 
@@ -117,6 +175,31 @@ export function renderSettings(container) {
             <input type="file" id="importPersonalInput" accept=".json,application/json" class="hidden">
             <button type="button" class="btn btn-sm" id="importPersonalBtn">
               <i data-lucide="upload"></i> फाइल चुनें
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Custom Google Sheet URL / CSV Data Override -->
+      <section class="card stack-sm">
+        <h2 class="section-title"><i data-lucide="database"></i> कस्टम Google Sheet या CSV डेटा स्रोत</h2>
+        <p class="setting-desc">
+          डिफ़ॉल्ट रूप से मुख्य पंचांग शीट जुड़ी हुई है। चाहें तो कस्टम OpenSheet JSON URL या लोकल CSV फाइल लोड करें।
+        </p>
+        <div style="display:flex; gap:8px; flex-wrap:wrap;">
+          <input type="url" id="customApiUrlInput" class="text-input" style="flex:1; min-width:220px;" placeholder="https://opensheet.elk.sh/..." value="${escapeHtml(store.customApiUrl)}">
+          <button type="button" class="btn btn-sm btn-soft" id="saveCustomApiBtn">URL सेव व सिंक</button>
+          ${store.customApiUrl ? '<button type="button" class="btn btn-sm" id="resetCustomApiBtn">डिफ़ॉल्ट शीट</button>' : ''}
+        </div>
+        <div class="setting-row" style="padding-top:8px;">
+          <div>
+            <div class="setting-title">लोकल CSV फाइल इम्पोर्ट</div>
+            <div class="setting-desc">GregorianDate, MonthName, Tithi, VikramYear कॉलम वाली CSV लोड करें</div>
+          </div>
+          <div>
+            <input type="file" id="importCsvInput" accept=".csv,text/csv" class="hidden">
+            <button type="button" class="btn btn-sm" id="importCsvBtn">
+              <i data-lucide="file-spreadsheet"></i> CSV चुनें
             </button>
           </div>
         </div>
@@ -226,6 +309,55 @@ export function renderSettings(container) {
     );
   });
 
+  // Notifications setup
+  container.querySelector('#notifTimeInput')?.addEventListener('change', (e) => {
+    const [hh, mm] = String(e.target.value || '06:00').split(':').map(Number);
+    personal.setNotificationPrefs({ hour: hh || 6, minute: mm || 0 });
+    showToast('रिमाइंडर समय सेव किया गया');
+  });
+
+  container.querySelector('#toggleNotifBtn')?.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      showToast('इस ब्राउज़र में नोटिफिकेशन समर्थित नहीं है');
+      return;
+    }
+    if (personal.notifications.enabled) {
+      personal.setNotificationPrefs({ enabled: false });
+      renderSettings(container);
+      refreshIcons(container);
+      return;
+    }
+    const perm = await Notification.requestPermission();
+    if (perm === 'granted') {
+      personal.setNotificationPrefs({ enabled: true });
+      showToast('दैनिक पंचांग रिमाइंडर चालू हो गया!');
+      renderSettings(container);
+      refreshIcons(container);
+    } else {
+      showToast('कृपया ब्राउज़र सेटिंग से नोटिफिकेशन अनुमति दें');
+    }
+  });
+
+  container.querySelector('#testNotifBtn')?.addEventListener('click', async () => {
+    if (!('Notification' in window)) {
+      showToast('नोटिफिकेशन उपलब्ध नहीं');
+      return;
+    }
+    if (Notification.permission !== 'granted') {
+      await Notification.requestPermission();
+    }
+    if (Notification.permission === 'granted') {
+      const todayRow = store.getTodayRow();
+      const title = todayRow
+        ? `भारतीय पंचांग: ${todayRow.monthHi} • तिथि ${formatDigits(todayRow.tithi, d)}`
+        : 'भारतीय पंचांग रिमाइंडर';
+      const body = todayRow?.hasFestival
+        ? `विशेष: ${todayRow.combinedNotes}`
+        : 'आपका दिन मंगलमय एवं शुभ हो!';
+      new Notification(title, { body, icon: './assets/icons/icon.svg' });
+    }
+  });
+
   // Theme picker
   container.querySelectorAll('[data-theme-pick]').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -247,6 +379,41 @@ export function renderSettings(container) {
   container.querySelector('#toggleDigitsBtn')?.addEventListener('click', () => {
     store.setDevanagariDigits(!store.useDevanagariDigits);
     showToast(store.useDevanagariDigits ? 'देवनागरी अंक चालू किए गए' : 'अंग्रेजी अंक चालू किए गए');
+  });
+
+  // Custom API URL & CSV Import
+  container.querySelector('#saveCustomApiBtn')?.addEventListener('click', async () => {
+    const val = container.querySelector('#customApiUrlInput').value;
+    showToast('कस्टम शीट से सिंक हो रहा है...');
+    const ok = await store.setCustomApiUrl(val);
+    showToast(ok ? 'कस्टम शीट लोड हो गई!' : 'URL से डेटा लोड नहीं हो सका');
+    renderSettings(container);
+    refreshIcons(container);
+  });
+
+  container.querySelector('#resetCustomApiBtn')?.addEventListener('click', async () => {
+    await store.setCustomApiUrl('');
+    showToast('मुख्य पंचांग शीट पुनः सक्रिय');
+    renderSettings(container);
+    refreshIcons(container);
+  });
+
+  const csvInput = container.querySelector('#importCsvInput');
+  container.querySelector('#importCsvBtn')?.addEventListener('click', () => csvInput?.click());
+  csvInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const rows = parseCsvToPanchangRows(text);
+      const count = store.importCustomRows(rows);
+      showToast(`CSV से ${formatDigits(count, d)} दिन सफलतापूर्वक लोड हुए!`);
+      renderSettings(container);
+      refreshIcons(container);
+    } catch (err) {
+      showToast(err.message || 'CSV फाइल पढ़ने में त्रुटि');
+    }
+    csvInput.value = '';
   });
 
   // Export Personal Bundle

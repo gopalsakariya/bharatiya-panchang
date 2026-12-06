@@ -1,5 +1,12 @@
 import { getDayAstronomy, formatTimeIST, formatRange } from './astronomy.js';
+import { drawQrOnCanvas } from './qr.js';
 import { escapeHtml, formatDigits, formatGregorianFullHi, showToast, refreshIcons } from './utils.js';
+
+export const POSTER_FORMATS = {
+  portrait: { id: 'portrait', label: 'पोर्ट्रेट (4:5)', width: 1080, height: 1350, ratioCss: '4 / 5' },
+  square: { id: 'square', label: 'स्क्वायर (1:1)', width: 1080, height: 1080, ratioCss: '1 / 1' },
+  story: { id: 'story', label: 'WhatsApp स्टेटस (9:16)', width: 1080, height: 1920, ratioCss: '9 / 16' }
+};
 
 export const POSTER_TEMPLATES = {
   dark: {
@@ -139,6 +146,8 @@ export function createDefaultPosterState(
   }
 
   return {
+    isoDate: row.isoDate,
+    formatId: 'portrait', // portrait (4:5) | square (1:1) | story (9:16)
     templateId: tplKey,
     bgTop: tpl.bgTop,
     bgMid: tpl.bgMid,
@@ -152,6 +161,9 @@ export function createDefaultPosterState(
     fontWeight: '700',
     fontScale: 100,
     showBorderFrame: true,
+
+    logoBitmap: null,
+    logoName: '',
 
     showInvocation: true,
     invocationText: '॥ श्री गणेशाय नमः ॥',
@@ -176,6 +188,9 @@ export function createDefaultPosterState(
     showDateRow: true,
     dateText: formatGregorianFullHi(row.isoDate, row.weekday, useDev),
 
+    showPanchangAngaRow: true,
+    panchangAngaText: `नक्षत्र: ${astro.nakshatra.nameHi} (पद ${formatDigits(astro.nakshatra.pada, useDev)}) • योग: ${astro.yoga.nameHi}`,
+
     showAstroGrid: true,
     sunriseSunsetText: `${formatTimeIST(astro.sunrise, useDev)} • ${formatTimeIST(astro.sunset, useDev)}`,
     moonRituText: `${astro.moon.emoji} ${astro.moon.nameHi} (${formatDigits(astro.moon.illumination, useDev)}%) • ${row.ritu || '—'}`,
@@ -190,6 +205,9 @@ export function createDefaultPosterState(
       ? highlightLines.join('\n')
       : 'शुभमस्तु — आपका दिन मंगलमय, स्वस्थ एवं आनंदपूर्ण हो।',
 
+    showQrCode: true,
+    qrUrl: `https://tithi.thegopal.com/#/today?date=${row.isoDate}`,
+
     showWatermark: true,
     watermarkText: 'tithi.thegopal.com',
     footerLeftText: `कलियुग ${formatDigits(row.kaliYuga, useDev)} • ${row.isoDate}`
@@ -197,16 +215,20 @@ export function createDefaultPosterState(
 }
 
 /**
- * Render the 1080x1350 Poster Canvas from state
+ * Render the Poster Canvas across 4:5 (1080x1350), 1:1 (1080x1080), or 9:16 (1080x1920)
  */
 export function renderPosterCanvas(canvas, state) {
   if (!canvas) return;
-  const W = 1080;
-  const H = 1350;
+  const fmt = POSTER_FORMATS[state.formatId] || POSTER_FORMATS.portrait;
+  const W = fmt.width;
+  const H = fmt.height;
   canvas.width = W;
   canvas.height = H;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
+
+  const isSquare = fmt.id === 'square';
+  const isStory = fmt.id === 'story';
 
   const tpl = POSTER_TEMPLATES[state.templateId] || POSTER_TEMPLATES.dark;
   const fontObj = FONT_FAMILIES.find((f) => f.id === state.fontStyle) || FONT_FAMILIES[0];
@@ -223,7 +245,7 @@ export function renderPosterCanvas(canvas, state) {
   ctx.fillRect(0, 0, W, H);
 
   // 2. Ambient halo
-  const halo = ctx.createRadialGradient(W - 140, 140, 20, W - 140, 140, 420);
+  const halo = ctx.createRadialGradient(W - 140, 140, 20, W - 140, 140, 440);
   halo.addColorStop(0, 'rgba(255, 213, 79, 0.22)');
   halo.addColorStop(1, 'rgba(255, 213, 79, 0)');
   ctx.fillStyle = halo;
@@ -237,30 +259,49 @@ export function renderPosterCanvas(canvas, state) {
     ctx.stroke();
   }
 
-  let cursorY = 114;
+  let cursorY = isStory ? 160 : isSquare ? 94 : 112;
 
-  // 4. Invocation & Location Header
+  // 4. Optional Custom Deity / Organization Logo at Top Center
+  if (state.logoBitmap) {
+    const logoSize = isStory ? 136 : isSquare ? 88 : 108;
+    const lx = (W - logoSize) / 2;
+    const ly = cursorY - 24;
+    ctx.save();
+    drawRoundRect(ctx, lx, ly, logoSize, logoSize, 24);
+    ctx.clip();
+    ctx.drawImage(state.logoBitmap, lx, ly, logoSize, logoSize);
+    ctx.restore();
+
+    drawRoundRect(ctx, lx, ly, logoSize, logoSize, 24);
+    ctx.strokeStyle = tpl.cardBorder;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    cursorY += logoSize + 24;
+  }
+
+  // 5. Invocation & Location Header
   if (state.showInvocation && state.invocationText) {
     ctx.fillStyle = state.accentColor;
-    ctx.font = `${weight} ${Math.round(32 * scale)}px ${stack}`;
+    ctx.font = `${weight} ${Math.round(30 * scale)}px ${stack}`;
     ctx.fillText(state.invocationText, 84, cursorY);
   }
 
   if (state.showLocation && state.locationText) {
     ctx.textAlign = 'right';
     ctx.fillStyle = state.subTextColor;
-    ctx.font = `600 ${Math.round(28 * scale)}px ${stack}`;
+    ctx.font = `600 ${Math.round(26 * scale)}px ${stack}`;
     ctx.fillText(state.locationText, W - 84, cursorY);
     ctx.textAlign = 'left';
   }
 
   if (state.showInvocation || state.showLocation) {
-    cursorY += 44;
+    cursorY += isSquare ? 34 : 42;
   }
 
-  // 5. Brand Pill
+  // 6. Brand Pill
   if (state.showBrandPill && state.brandText) {
-    drawRoundRect(ctx, 84, cursorY, 340, 54, 27);
+    drawRoundRect(ctx, 84, cursorY, 330, 50, 25);
     ctx.fillStyle = tpl.cardBg;
     ctx.fill();
     ctx.strokeStyle = tpl.cardBorder;
@@ -268,47 +309,55 @@ export function renderPosterCanvas(canvas, state) {
     ctx.stroke();
 
     ctx.fillStyle = state.samvatColor;
-    ctx.font = `${weight} ${Math.round(27 * scale)}px ${stack}`;
-    ctx.fillText(state.brandText, 112, cursorY + 37);
-    cursorY += 126;
+    ctx.font = `${weight} ${Math.round(26 * scale)}px ${stack}`;
+    ctx.fillText(state.brandText, 110, cursorY + 34);
+    cursorY += isSquare ? 102 : 118;
   } else {
-    cursorY += 54;
+    cursorY += 46;
   }
 
-  // 6. Row 1: Main Title
+  // 7. Row 1: Main Title (कार्तिक • तिथि २७)
   ctx.fillStyle = state.titleColor;
-  const titleSize = Math.round(68 * scale);
+  const titleSize = Math.round((isSquare ? 58 : 66) * scale);
   ctx.font = `${weight} ${titleSize}px ${stack}`;
   const titleLines = wrapText(ctx, state.titleText, W - 168, 2);
   titleLines.forEach((line) => {
     ctx.fillText(line, 84, cursorY);
-    cursorY += Math.round(titleSize * 1.18);
+    cursorY += Math.round(titleSize * 1.16);
   });
 
-  // 7. Row 2: Vikram Samvat & Kali Yuga
+  // 8. Row 2: Vikram Samvat & Kali Yuga
   if (state.showSamvatRow && state.samvatText) {
     ctx.fillStyle = state.samvatColor;
-    const samvatSize = Math.round(44 * scale);
+    const samvatSize = Math.round((isSquare ? 38 : 42) * scale);
     ctx.font = `${weight} ${samvatSize}px ${stack}`;
     const samvatLines = wrapText(ctx, state.samvatText, W - 168, 2);
     samvatLines.forEach((line) => {
       ctx.fillText(line, 84, cursorY);
-      cursorY += Math.round(samvatSize * 1.24);
+      cursorY += Math.round(samvatSize * 1.22);
     });
   }
 
-  // 8. Gregorian Date Row
+  // 9. Gregorian Date Row
   if (state.showDateRow && state.dateText) {
-    cursorY += 4;
+    cursorY += 2;
     ctx.fillStyle = state.subTextColor;
-    ctx.font = `600 ${Math.round(34 * scale)}px ${stack}`;
+    ctx.font = `600 ${Math.round((isSquare ? 30 : 33) * scale)}px ${stack}`;
     ctx.fillText(state.dateText, 84, cursorY);
-    cursorY += 42;
-  } else {
-    cursorY += 16;
+    cursorY += isSquare ? 34 : 40;
   }
 
-  // 9. 2x2 Astronomy & Muhurat Grid
+  // 10. Nakshatra & Yoga Row
+  if (state.showPanchangAngaRow && state.panchangAngaText) {
+    ctx.fillStyle = state.accentColor;
+    ctx.font = `600 ${Math.round((isSquare ? 26 : 29) * scale)}px ${stack}`;
+    ctx.fillText(state.panchangAngaText, 84, cursorY);
+    cursorY += isSquare ? 30 : 38;
+  } else {
+    cursorY += 12;
+  }
+
+  // 11. 2x2 Astronomy & Muhurat Grid
   if (state.showAstroGrid) {
     const astroBoxes = [
       { label: 'सूर्योदय / सूर्यास्त', val: state.sunriseSunsetText },
@@ -317,15 +366,17 @@ export function renderPosterCanvas(canvas, state) {
       { label: 'राहुकाल (अशुभ)', val: state.rahuKaalText }
     ];
 
+    const bh = isSquare ? 108 : isStory ? 146 : 126;
+    const rowGap = isSquare ? 122 : isStory ? 166 : 142;
+
     astroBoxes.forEach((box, i) => {
       const col = i % 2;
       const rowIdx = Math.floor(i / 2);
       const bx = 84 + col * 466;
-      const by = cursorY + rowIdx * 148;
+      const by = cursorY + rowIdx * rowGap;
       const bw = 446;
-      const bh = 130;
 
-      drawRoundRect(ctx, bx, by, bw, bh, 22);
+      drawRoundRect(ctx, bx, by, bw, bh, 20);
       ctx.fillStyle = tpl.cardBg;
       ctx.fill();
       ctx.strokeStyle = tpl.cardBorder;
@@ -333,22 +384,25 @@ export function renderPosterCanvas(canvas, state) {
       ctx.stroke();
 
       ctx.fillStyle = state.accentColor;
-      ctx.font = `700 ${Math.round(23 * scale)}px ${stack}`;
-      ctx.fillText(box.label, bx + 24, by + 44);
+      ctx.font = `700 ${Math.round((isSquare ? 21 : 23) * scale)}px ${stack}`;
+      ctx.fillText(box.label, bx + 22, by + (isSquare ? 38 : 42));
 
       ctx.fillStyle = state.titleColor;
-      ctx.font = `600 ${Math.round(25 * scale)}px ${stack}`;
-      ctx.fillText(box.val, bx + 24, by + 94);
+      ctx.font = `600 ${Math.round((isSquare ? 23 : 25) * scale)}px ${stack}`;
+      ctx.fillText(box.val, bx + 22, by + (isSquare ? 82 : 90));
     });
 
-    cursorY += 314;
+    cursorY += rowGap * 2 + 12;
   }
 
-  // 10. Festival / Special Message Highlight Box
+  // 12. Festival / Special Message Highlight Box
+  const qrSize = state.showQrCode ? 116 : 0;
+  const footerReserve = state.showQrCode ? 168 : isStory ? 140 : 114;
+
   if (state.showHighlightBox) {
-    const footerReserve = 128;
-    const boxH = Math.max(190, H - footerReserve - cursorY);
-    drawRoundRect(ctx, 84, cursorY, W - 168, boxH, 26);
+    const maxBoxH = isStory ? 380 : isSquare ? 210 : 280;
+    const availH = Math.max(150, Math.min(maxBoxH, H - footerReserve - cursorY));
+    drawRoundRect(ctx, 84, cursorY, W - 168, availH, 24);
     ctx.fillStyle = tpl.festivalBg;
     ctx.fill();
     ctx.strokeStyle = tpl.cardBorder;
@@ -356,30 +410,43 @@ export function renderPosterCanvas(canvas, state) {
     ctx.stroke();
 
     ctx.fillStyle = state.samvatColor;
-    ctx.font = `${weight} ${Math.round(28 * scale)}px ${stack}`;
-    ctx.fillText(state.highlightTitle, 116, cursorY + 48);
+    ctx.font = `${weight} ${Math.round((isSquare ? 25 : 28) * scale)}px ${stack}`;
+    ctx.fillText(state.highlightTitle, 112, cursorY + 44);
 
     ctx.fillStyle = state.titleColor;
-    const bodySize = Math.round(31 * scale);
+    const bodySize = Math.round((isSquare ? 27 : 30) * scale);
     ctx.font = `600 ${bodySize}px ${stack}`;
-    const wrapped = wrapText(ctx, state.highlightBody, W - 232, 4);
+    const wrapped = wrapText(ctx, state.highlightBody, W - 224, isSquare ? 3 : 4);
     wrapped.forEach((line, idx) => {
-      ctx.fillText(line, 116, cursorY + 98 + idx * Math.round(bodySize * 1.38));
+      ctx.fillText(line, 112, cursorY + 90 + idx * Math.round(bodySize * 1.35));
     });
   }
 
-  // 11. Bottom Footer & Editable Watermark (default: tithi.thegopal.com)
+  // 13. Scannable QR Code + Bottom Footer & Editable Watermark (default: tithi.thegopal.com)
+  const bottomY = H - (isStory ? 92 : 68);
+
+  if (state.showQrCode) {
+    const qrX = W - 84 - qrSize;
+    const qrY = bottomY - qrSize + 14;
+    drawQrOnCanvas(ctx, state.qrUrl || 'https://tithi.thegopal.com', qrX, qrY, qrSize, {
+      fg: '#0f172a',
+      bg: '#ffffff'
+    });
+  }
+
+  const textRightLimit = state.showQrCode ? W - 84 - qrSize - 20 : W - 84;
+
   ctx.fillStyle = state.subTextColor;
-  ctx.font = `600 24px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
+  ctx.font = `600 23px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
   if (state.footerLeftText) {
-    ctx.fillText(state.footerLeftText, 84, H - 76);
+    ctx.fillText(state.footerLeftText, 84, bottomY);
   }
 
   if (state.showWatermark && state.watermarkText) {
     ctx.textAlign = 'right';
     ctx.fillStyle = state.accentColor;
-    ctx.font = `700 28px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
-    ctx.fillText(state.watermarkText, W - 84, H - 76);
+    ctx.font = `700 27px "Plus Jakarta Sans", "Noto Sans Devanagari", sans-serif`;
+    ctx.fillText(state.watermarkText, textRightLimit, bottomY);
     ctx.textAlign = 'left';
   }
 }
@@ -393,6 +460,19 @@ export function canvasToPngBlob(canvas) {
  */
 export function renderPosterControls(state) {
   return `
+    <!-- 0. Poster Aspect Ratio Size -->
+    <div class="poster-group">
+      <div class="poster-group-title">०. पोस्टर आकार (Aspect Ratio)</div>
+      <div class="chip-row" id="posterFormatChips">
+        ${Object.values(POSTER_FORMATS)
+          .map(
+            (f) =>
+              `<button type="button" class="chip ${state.formatId === f.id ? 'active' : ''}" data-fmt="${f.id}">${escapeHtml(f.label)}</button>`
+          )
+          .join('')}
+      </div>
+    </div>
+
     <!-- 1. Template Theme Presets -->
     <div class="poster-group">
       <div class="poster-group-title">१. पोस्टर टेम्पलेट थीम</div>
@@ -425,9 +505,27 @@ export function renderPosterControls(state) {
       </div>
     </div>
 
-    <!-- 2. Typography & Font Styles -->
+    <!-- 2. Custom Deity / Organization Logo Upload -->
     <div class="poster-group">
-      <div class="poster-group-title">२. फ़ॉन्ट स्टाइल व आकार</div>
+      <div class="poster-group-title">२. देव चित्र / संस्था लोगो (वैकल्पिक)</div>
+      <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+        <input type="file" id="posterLogoInput" accept="image/*" class="hidden">
+        <button type="button" class="btn btn-sm btn-soft" id="posterLogoPickBtn">
+          <i data-lucide="image-plus"></i> ${state.logoBitmap ? 'चित्र बदलें' : 'गैलरी से चित्र चुनें'}
+        </button>
+        ${
+          state.logoBitmap
+            ? `<button type="button" class="btn btn-sm" id="posterLogoClearBtn" style="color:var(--danger);">
+                 <i data-lucide="trash-2"></i> हटाएँ
+               </button>`
+            : '<span style="font-size:0.78rem; color:var(--text-muted);">शीर्ष पर देव प्रतिमा या लोगो जोड़ें</span>'
+        }
+      </div>
+    </div>
+
+    <!-- 3. Typography & Font Styles -->
+    <div class="poster-group">
+      <div class="poster-group-title">३. फ़ॉन्ट स्टाइल व आकार</div>
       <div style="display:grid; grid-template-columns:1.3fr 1fr; gap:8px;">
         <select id="posterFontSelect" class="select-input" style="padding:8px 10px; font-size:0.86rem;">
           ${FONT_FAMILIES.map(
@@ -451,9 +549,9 @@ export function renderPosterControls(state) {
       </div>
     </div>
 
-    <!-- 3. Toggle & Edit Every Field -->
+    <!-- 4. Toggle & Edit Every Field -->
     <div class="poster-group">
-      <div class="poster-group-title">३. सभी फ़ील्ड संपादित करें (चालू / बंद)</div>
+      <div class="poster-group-title">४. सभी फ़ील्ड संपादित करें (चालू / बंद)</div>
 
       <div class="poster-field-row">
         <div class="poster-toggle-head">
@@ -503,6 +601,16 @@ export function renderPosterControls(state) {
       <div class="poster-field-row">
         <div class="poster-toggle-head">
           <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showPanchangAngaRow" ${state.showPanchangAngaRow ? 'checked' : ''}>
+            <span>नक्षत्र एवं नित्य योग</span>
+          </label>
+        </div>
+        <input type="text" class="text-input" style="padding:8px 10px; font-size:0.88rem;" data-text-key="panchangAngaText" value="${escapeHtml(state.panchangAngaText)}">
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
             <input type="checkbox" data-toggle-key="showAstroGrid" ${state.showAstroGrid ? 'checked' : ''}>
             <span>सूर्योदय, चंद्रमा, अभिजित व राहुकाल बॉक्स</span>
           </label>
@@ -523,6 +631,15 @@ export function renderPosterControls(state) {
       <div class="poster-field-row">
         <div class="poster-toggle-head">
           <label class="poster-switch">
+            <input type="checkbox" data-toggle-key="showQrCode" ${state.showQrCode ? 'checked' : ''}>
+            <span>स्कैन योग्य QR कोड (तिथि लिंक)</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="poster-field-row">
+        <div class="poster-toggle-head">
+          <label class="poster-switch">
             <input type="checkbox" data-toggle-key="showWatermark" ${state.showWatermark ? 'checked' : ''}>
             <span>नीचे का वॉटरमार्क (Watermark)</span>
           </label>
@@ -533,7 +650,16 @@ export function renderPosterControls(state) {
   `;
 }
 
-export function bindPosterControlEvents(controlsEl, state, { onStateChange, onTemplateChange }) {
+export function bindPosterControlEvents(controlsEl, state, { onStateChange, onTemplateChange, onFormatChange }) {
+  controlsEl.querySelectorAll('[data-fmt]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      if (!POSTER_FORMATS[btn.dataset.fmt]) return;
+      state.formatId = btn.dataset.fmt;
+      if (onFormatChange) onFormatChange(state.formatId);
+      else if (onTemplateChange) onTemplateChange();
+    });
+  });
+
   controlsEl.querySelectorAll('[data-tpl]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const tpl = POSTER_TEMPLATES[btn.dataset.tpl];
@@ -548,6 +674,27 @@ export function bindPosterControlEvents(controlsEl, state, { onStateChange, onTe
       state.subTextColor = tpl.textSub;
       if (onTemplateChange) onTemplateChange();
     });
+  });
+
+  const logoInput = controlsEl.querySelector('#posterLogoInput');
+  controlsEl.querySelector('#posterLogoPickBtn')?.addEventListener('click', () => logoInput?.click());
+  logoInput?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      state.logoBitmap = await createImageBitmap(file);
+      state.logoName = file.name;
+      if (onTemplateChange) onTemplateChange();
+      showToast('चित्र पोस्टर में जोड़ा गया');
+    } catch {
+      showToast('चित्र लोड नहीं हो सका');
+    }
+  });
+
+  controlsEl.querySelector('#posterLogoClearBtn')?.addEventListener('click', () => {
+    state.logoBitmap = null;
+    state.logoName = '';
+    if (onTemplateChange) onTemplateChange();
   });
 
   controlsEl.querySelectorAll('[data-color-key]').forEach((inp) => {
@@ -591,7 +738,7 @@ export function bindPosterControlEvents(controlsEl, state, { onStateChange, onTe
 
 /**
  * Open Poster Studio:
- * - On Android / Mobile (<= 900px): opens dedicated full-page #/poster route with Back button & smooth page scroll
+ * - On Android / Mobile (<= 900px): opens dedicated full-page #/poster route
  * - On Desktop (> 900px): opens side-by-side #posterModal dialog
  */
 export function openPosterEditor(row, options = {}) {
@@ -605,13 +752,23 @@ export function openPosterEditor(row, options = {}) {
 
   const modal = document.getElementById('posterModal');
   const canvas = document.getElementById('posterPreviewCanvas');
+  const frame = canvas?.closest('.poster-canvas-frame');
   const controlsPane = document.getElementById('posterControlsPane');
   if (!modal || !canvas || !controlsPane) return;
 
   let state = createDefaultPosterState(row, options);
 
+  const syncFrameRatio = () => {
+    const fmt = POSTER_FORMATS[state.formatId] || POSTER_FORMATS.portrait;
+    if (frame) {
+      frame.style.aspectRatio = fmt.ratioCss;
+      frame.style.maxWidth = fmt.id === 'story' ? '250px' : '340px';
+    }
+  };
+
   const redraw = () => {
     try {
+      syncFrameRatio();
       renderPosterCanvas(canvas, state);
     } catch (err) {
       console.error('Poster render error:', err);
@@ -622,11 +779,16 @@ export function openPosterEditor(row, options = {}) {
     controlsPane.innerHTML = renderPosterControls(state);
     bindPosterControlEvents(controlsPane, state, {
       onStateChange: redraw,
+      onFormatChange: () => {
+        renderControls();
+        redraw();
+      },
       onTemplateChange: () => {
         renderControls();
         redraw();
       }
     });
+    refreshIcons(controlsPane);
   };
 
   renderControls();
@@ -650,7 +812,7 @@ export function openPosterEditor(row, options = {}) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `panchang-poster-${row.isoDate}.png`;
+      a.download = `panchang-${state.formatId}-${row.isoDate}.png`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -665,7 +827,7 @@ export function openPosterEditor(row, options = {}) {
       try {
         const blob = await canvasToPngBlob(canvas);
         if (!blob) return;
-        const fileName = `panchang-poster-${row.isoDate}.png`;
+        const fileName = `panchang-${state.formatId}-${row.isoDate}.png`;
         const file = new File([blob], fileName, { type: 'image/png' });
 
         if (navigator.canShare && navigator.canShare({ files: [file] })) {

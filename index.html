@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <meta name="theme-color" content="#0b0d12" id="themeColorMeta">
-  <meta name="description" content="भारतीय पंचांग — Vikram Samvat & Hindu Tithi Calendar, Live Choghadiya, Festivals, Family Tithi Tracker, Jap Mala & Offline PWA">
+  <meta name="description" content="भारतीय पंचांग — Vikram Samvat & Hindu Tithi Calendar, Live Choghadiya, Hora, Nakshatra, Vrat Katha, Family Tithi Tracker, Jap Mala & Offline PWA">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -196,7 +196,24 @@
     </div>
   </dialog>
 
-  <!-- Interactive WhatsApp Poster Studio Modal -->
+  <!-- Offline Vrat Katha, Aarti & Chalisa Reader Dialog -->
+  <dialog class="detail-dialog" id="kathaModal" aria-labelledby="kathaModalTitle">
+    <div class="dialog-sheet">
+      <div class="dialog-handle" aria-hidden="true"></div>
+      <div class="dialog-header">
+        <div class="dialog-header-main">
+          <span class="badge badge-festival" id="kathaModalCategory">व्रत कथा</span>
+          <h2 class="dialog-title" id="kathaModalTitle" style="font-size:1.3rem;">कथा</h2>
+        </div>
+        <button type="button" class="icon-btn" id="kathaModalCloseBtn" aria-label="बंद करें">
+          <i data-lucide="x"></i>
+        </button>
+      </div>
+      <div class="dialog-body" id="kathaModalBody"></div>
+    </div>
+  </dialog>
+
+  <!-- Interactive WhatsApp Poster Studio Modal (Desktop) -->
   <dialog class="poster-dialog" id="posterModal" aria-labelledby="posterModalTitle">
     <div class="poster-sheet">
       <div class="poster-header">
@@ -204,7 +221,7 @@
           <h2 class="section-title" id="posterModalTitle" style="font-size:1.15rem;">
             <i data-lucide="image"></i> WhatsApp पंचांग पोस्टर स्टूडियो
           </h2>
-          <p style="font-size:0.78rem; color:var(--text-secondary);">टेम्पलेट थीम, टेक्स्ट, फ़ॉन्ट, रंग और वॉटरमार्क संपादित करें</p>
+          <p style="font-size:0.78rem; color:var(--text-secondary);">टेम्पलेट थीम, आकार, टेक्स्ट, फ़ॉन्ट, रंग, QR कोड और वॉटरमार्क संपादित करें</p>
         </div>
         <div style="display:flex; gap:8px; align-items:center;">
           <button type="button" class="btn btn-sm" id="posterResetBtn" title="डिफ़ॉल्ट रीसेट करें">

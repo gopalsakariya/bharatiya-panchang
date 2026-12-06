@@ -1,7 +1,7 @@
 import { store } from './store.js';
 import { personal } from './personal.js';
 import { matchesFuzzyQuery } from './voice.js';
-import { navigate, renderCurrentRoute, openDayModal, initModalHandlers, applyLanguageLabels } from './router.js';
+import { navigate, renderCurrentRoute, openDayModal, openFestivalModal, initModalHandlers, applyLanguageLabels } from './router.js';
 import {
   escapeHtml,
   formatDigits,
@@ -97,6 +97,76 @@ function scheduleHinduDayRollover() {
   }, ms);
 }
 
+/**
+ * Handle Android Web Share Target (when user shares a date or festival text from WhatsApp/Chrome)
+ */
+function handleIncomingWebShare() {
+  const searchParams = new URLSearchParams(window.location.search);
+  const shared = [
+    searchParams.get('shared_title'),
+    searchParams.get('shared_text'),
+    searchParams.get('shared_url')
+  ]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+
+  if (!shared) return;
+
+  // Clean URL query params
+  window.history.replaceState({}, '', `${window.location.pathname}${window.location.hash || '#/calendar'}`);
+
+  const isoMatch = shared.match(/\b(20\d{2}-\d{2}-\d{2})\b/);
+  if (isoMatch) {
+    const row = store.byDate.get(isoMatch[1]);
+    if (row) {
+      store.setSelectedMonth(row.monthIndex);
+      navigate('today', `date=${encodeURIComponent(row.isoDate)}`);
+      return;
+    }
+  }
+
+  const festMatch = store.festivals.find((r) => matchesFuzzyQuery(r, shared));
+  if (festMatch) {
+    openFestivalModal(festMatch);
+  }
+}
+
+/**
+ * Check & fire daily morning notification when scheduled time has arrived
+ */
+function checkDailyNotification() {
+  const prefs = personal.notifications;
+  if (!prefs.enabled || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (prefs.lastNotifiedDate === store.todayISO) return;
+
+  const now = new Date();
+  const nowMins = now.getHours() * 60 + now.getMinutes();
+  const targetMins = (prefs.hour ?? 6) * 60 + (prefs.minute ?? 0);
+
+  if (nowMins >= targetMins) {
+    const todayRow = store.getTodayRow();
+    if (!todayRow) return;
+    const d = store.useDevanagariDigits;
+    const fam = personal.getFamilyEventsForRow(todayRow);
+    const notes = [
+      todayRow.hasFestival ? todayRow.combinedNotes : '',
+      fam.length ? `परिवार तिथि: ${fam.map((e) => e.title).join(', ')}` : ''
+    ]
+      .filter(Boolean)
+      .join(' • ');
+
+    new Notification(
+      `आज का पंचांग: ${todayRow.monthHi} • तिथि ${formatDigits(todayRow.tithi, d)}`,
+      {
+        body: notes || `विक्रम संवत ${formatDigits(todayRow.vikramYear, d)} — आपका दिन शुभ हो!`,
+        icon: './assets/icons/icon.svg'
+      }
+    );
+    personal.setNotificationPrefs({ lastNotifiedDate: store.todayISO });
+  }
+}
+
 // ==========================================================================
 // CTRL+K UNIVERSAL COMMAND PALETTE (Hinglish Fuzzy Search)
 // ==========================================================================
@@ -114,8 +184,8 @@ function setupCommandPalette() {
     if (!q) {
       items.push(
         { type: 'nav', route: 'calendar', title: 'मासिक पंचांग खोलें', sub: 'कैलेंडर व 3 ड्रॉपडाउन', badge: 'पेज' },
-        { type: 'nav', route: 'today', title: 'आज का पंचांग व लाइव चौघड़िया', sub: 'सूर्योदय, राहुकाल व मुहूर्त', badge: 'पेज' },
-        { type: 'nav', route: 'tools', title: '108 जप माला और परिवार तिथि', sub: 'कनवर्टर, माला व वर्ष नक्शा', badge: 'साधन' },
+        { type: 'nav', route: 'today', title: 'आज का पंचांग, नक्षत्र व २४ घंटे की होरा', sub: 'सूर्योदय, चौघड़िया व राहुकाल', badge: 'पेज' },
+        { type: 'nav', route: 'tools', title: '१०८ जप माला, शुभ मुहूर्त व पूजा संकल्प', sub: 'व्रत कथा, परिवार तिथि व कनवर्टर', badge: 'साधन' },
         { type: 'nav', route: 'festivals', title: 'सभी पर्व एवं व्रत खोजें', sub: 'एकादशी, पूर्णिमा, अमावस्या', badge: 'पर्व' }
       );
     }
@@ -194,7 +264,8 @@ function setupCommandPalette() {
           navigate('calendar');
         } else if (chosen.type === 'day') {
           const row = store.rows[chosen.rowId];
-          if (row) openDayModal(row);
+          if (row && row.hasFestival) openFestivalModal(row);
+          else if (row) openDayModal(row);
         }
       });
     });
@@ -287,6 +358,8 @@ async function bootstrap() {
 
   await store.init();
   updateSyncBadge();
+  handleIncomingWebShare();
+  checkDailyNotification();
 }
 
 bootstrap();

@@ -1,39 +1,33 @@
 import { CONFIG } from './config.js';
 import { getLocalTodayISO } from './utils.js';
+import { playBeadClick, playTempleBell } from './audio.js';
 
 export const FAMILY_EVENT_TYPES = {
-  birthday: { id: 'birthday', label: 'जन्म तिथि', icon: 'cake', color: '#38bdf8' },
-  anniversary: { id: 'anniversary', label: 'विवाह वर्षगाँठ', icon: 'heart', color: '#f472b6' },
-  punyatithi: { id: 'punyatithi', label: 'पुण्यतिथि / श्राद्ध', icon: 'flame', color: '#fbbf24' },
-  other: { id: 'other', label: 'अन्य विशेष', icon: 'star', color: '#a78bfa' }
+  birthday: { id: 'birthday', label: 'जन्म तिथि', color: '#38bdf8' },
+  anniversary: { id: 'anniversary', label: 'विवाह वर्षगाँठ', color: '#34d399' },
+  punyatithi: { id: 'punyatithi', label: 'पुण्यतिथि / श्राद्ध', color: '#c084fc' },
+  other: { id: 'other', label: 'अन्य पारिवारिक तिथि', color: '#fbbf24' }
 };
 
-const DEFAULT_MALA = {
-  beads: 0,
-  malasToday: 0,
-  totalMalas: 0,
-  lastDate: '',
-  streak: 0,
-  mantra: 'ॐ नमः शिवाय'
+const KEYS = {
+  NOTES: CONFIG.STORAGE_KEYS?.NOTES || 'bp_notes_v3',
+  FAMILY: CONFIG.STORAGE_KEYS?.FAMILY || 'bp_family_v3',
+  VRAT: CONFIG.STORAGE_KEYS?.VRAT || 'bp_vrat_v3',
+  MALA: CONFIG.STORAGE_KEYS?.MALA || 'bp_mala_v3',
+  NOTIF: CONFIG.STORAGE_KEYS?.NOTIF || 'bp_notif_v3'
 };
 
-function safeReadJSON(key, fallback) {
-  try {
-    const raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed ?? fallback;
-  } catch {
-    return fallback;
-  }
+function stripAdhikPrefix(monthHi) {
+  return String(monthHi || '').replace(/^अधिक\s*/u, '').trim();
 }
 
 class PersonalStore {
   constructor() {
-    this.familyEvents = this._loadFamilyEvents();
-    this.notes = this._loadNotes();
-    this.vratLog = new Set(this._loadVratLog());
+    this.notes = this._loadObj(KEYS.NOTES);
+    this.familyEvents = this._loadArr(KEYS.FAMILY);
+    this.vratLog = new Set(this._loadArr(KEYS.VRAT));
     this.mala = this._loadMala();
+    this.notifications = this._loadNotifications();
     this.listeners = new Set();
   }
 
@@ -42,78 +36,100 @@ class PersonalStore {
     return () => this.listeners.delete(fn);
   }
 
-  notify(area = 'personal') {
+  notify(area = 'all') {
     this.listeners.forEach((fn) => fn(area, this));
   }
 
-  // --- FAMILY TITHI EVENTS (Recurring every Hindu Year) ---
-  _loadFamilyEvents() {
-    const list = safeReadJSON(CONFIG.STORAGE_KEYS.FAMILY_EVENTS, []);
-    return Array.isArray(list) ? list : [];
+  _loadObj(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
   }
 
-  _saveFamilyEvents() {
-    localStorage.setItem(CONFIG.STORAGE_KEYS.FAMILY_EVENTS, JSON.stringify(this.familyEvents));
-    this.notify('family');
+  _loadArr(key) {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(key) || '[]');
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
   }
 
-  addFamilyEvent({ title, type = 'birthday', monthHi, tithi, note = '' }) {
-    const cleanTitle = String(title || '').trim();
-    const cleanMonth = String(monthHi || '').trim();
-    const cleanTithi = String(tithi || '').trim();
-    if (!cleanTitle || !cleanMonth || !cleanTithi) return null;
-
-    const item = {
-      id: `ft_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      title: cleanTitle,
-      type: FAMILY_EVENT_TYPES[type] ? type : 'other',
-      monthHi: cleanMonth,
-      tithi: cleanTithi,
-      note: String(note || '').trim(),
-      createdAt: new Date().toISOString()
+  _loadMala() {
+    const today = getLocalTodayISO();
+    const defaults = {
+      beads: 0,
+      malasToday: 0,
+      totalMalas: 0,
+      streak: 0,
+      lastDate: today,
+      mantra: 'ॐ नमः शिवाय',
+      soundEnabled: true,
+      history: {} // { 'YYYY-MM-DD': malasCompleted }
     };
 
-    this.familyEvents.push(item);
-    this._saveFamilyEvents();
-    return item;
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEYS.MALA) || 'null');
+      if (!saved || typeof saved !== 'object') return defaults;
+
+      const merged = {
+        ...defaults,
+        ...saved,
+        history: saved.history && typeof saved.history === 'object' ? saved.history : {}
+      };
+
+      // Reset daily counter if date rolled past 4:15 AM
+      if (merged.lastDate !== today) {
+        const yesterday = new Date();
+        yesterday.setDate(yesterday.getDate() - 1);
+        const yISO = getLocalTodayISO(yesterday);
+        if (merged.lastDate !== yISO && merged.malasToday === 0) {
+          merged.streak = 0;
+        }
+        merged.malasToday = 0;
+        merged.lastDate = today;
+      }
+      return merged;
+    } catch {
+      return defaults;
+    }
   }
 
-  deleteFamilyEvent(id) {
-    this.familyEvents = this.familyEvents.filter((e) => e.id !== id);
-    this._saveFamilyEvents();
+  _saveMala() {
+    localStorage.setItem(KEYS.MALA, JSON.stringify(this.mala));
   }
 
-  /**
-   * Match recurring Family Tithis against any Panchang row
-   */
-  getFamilyEventsForRow(row) {
-    if (!row || this.familyEvents.length === 0) return [];
-    const rowMonthBase = String(row.monthHi || '').replace(/^अधिक\s*/u, '').trim();
-    const rowTithis = String(row.tithi || '')
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
+  _loadNotifications() {
+    const defaults = {
+      enabled: false,
+      hour: 6,
+      minute: 0,
+      lastNotifiedDate: ''
+    };
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEYS.NOTIF) || 'null');
+      return saved && typeof saved === 'object' ? { ...defaults, ...saved } : defaults;
+    } catch {
+      return defaults;
+    }
+  }
 
-    return this.familyEvents.filter((ev) => {
-      const evMonthBase = String(ev.monthHi || '').replace(/^अधिक\s*/u, '').trim();
-      const monthMatches = ev.monthHi === row.monthHi || evMonthBase === rowMonthBase;
-      const tithiMatches = rowTithis.includes(String(ev.tithi).trim());
-      return monthMatches && tithiMatches;
-    });
+  setNotificationPrefs(patch) {
+    this.notifications = { ...this.notifications, ...patch };
+    localStorage.setItem(KEYS.NOTIF, JSON.stringify(this.notifications));
+    this.notify('notifications');
   }
 
   // --- PERSONAL DATE NOTES ---
-  _loadNotes() {
-    const obj = safeReadJSON(CONFIG.STORAGE_KEYS.PERSONAL_NOTES, {});
-    return obj && typeof obj === 'object' && !Array.isArray(obj) ? obj : {};
-  }
-
   getNote(isoDate) {
-    return isoDate ? this.notes[isoDate] || '' : '';
+    return this.notes[isoDate] || '';
   }
 
   hasNote(isoDate) {
-    return Boolean(this.getNote(isoDate).trim());
+    return Boolean(this.notes[isoDate] && this.notes[isoDate].trim());
   }
 
   setNote(isoDate, text) {
@@ -124,139 +140,169 @@ class PersonalStore {
     } else {
       delete this.notes[isoDate];
     }
-    localStorage.setItem(CONFIG.STORAGE_KEYS.PERSONAL_NOTES, JSON.stringify(this.notes));
+    localStorage.setItem(KEYS.NOTES, JSON.stringify(this.notes));
     this.notify('notes');
   }
 
-  getAllNotesList() {
-    return Object.entries(this.notes)
-      .map(([isoDate, text]) => ({ isoDate, text }))
-      .sort((a, b) => a.isoDate.localeCompare(b.isoDate));
+  // --- RECURRING FAMILY TITHIS ---
+  addFamilyEvent({ title, type = 'birthday', monthHi, tithi, note = '' }) {
+    const cleanTitle = String(title || '').trim();
+    const cleanMonth = stripAdhikPrefix(monthHi);
+    const cleanTithi = String(tithi || '').trim();
+    if (!cleanTitle || !cleanMonth || !cleanTithi) return null;
+
+    const item = {
+      id: `fam_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      title: cleanTitle,
+      type: FAMILY_EVENT_TYPES[type] ? type : 'other',
+      monthHi: cleanMonth,
+      tithi: cleanTithi,
+      note: String(note || '').trim()
+    };
+
+    this.familyEvents.push(item);
+    localStorage.setItem(KEYS.FAMILY, JSON.stringify(this.familyEvents));
+    this.notify('family');
+    return item;
   }
 
-  // --- VRAT / EKADASHI TRACKER ---
-  _loadVratLog() {
-    const list = safeReadJSON(CONFIG.STORAGE_KEYS.VRAT_LOG, []);
-    return Array.isArray(list) ? list : [];
+  deleteFamilyEvent(id) {
+    this.familyEvents = this.familyEvents.filter((ev) => ev.id !== id);
+    localStorage.setItem(KEYS.FAMILY, JSON.stringify(this.familyEvents));
+    this.notify('family');
   }
 
+  getFamilyEventsForRow(row) {
+    if (!row || this.familyEvents.length === 0) return [];
+    const rowMonthBase = stripAdhikPrefix(row.monthHi);
+    const rowTithis = String(row.tithi || '')
+      .split(',')
+      .map((t) => t.trim())
+      .filter(Boolean);
+
+    return this.familyEvents.filter(
+      (ev) => ev.monthHi === rowMonthBase && rowTithis.includes(String(ev.tithi))
+    );
+  }
+
+  // --- VRAT LOG ---
   isVratDone(isoDate) {
     return this.vratLog.has(isoDate);
   }
 
   toggleVrat(isoDate) {
     if (!isoDate) return false;
-    let added = false;
+    let done = false;
     if (this.vratLog.has(isoDate)) {
       this.vratLog.delete(isoDate);
     } else {
       this.vratLog.add(isoDate);
-      added = true;
+      done = true;
     }
-    localStorage.setItem(CONFIG.STORAGE_KEYS.VRAT_LOG, JSON.stringify([...this.vratLog]));
+    localStorage.setItem(KEYS.VRAT, JSON.stringify([...this.vratLog]));
     this.notify('vrat');
-    return added;
+    return done;
   }
 
-  // --- 108-BEAD JAP MALA COUNTER ---
-  _loadMala() {
-    const saved = safeReadJSON(CONFIG.STORAGE_KEYS.JAP_MALA, DEFAULT_MALA);
-    const merged = { ...DEFAULT_MALA, ...(saved || {}) };
-    const today = getLocalTodayISO();
-    if (merged.lastDate && merged.lastDate !== today) {
-      merged.malasToday = 0;
-    }
-    return merged;
-  }
-
-  _saveMala() {
-    localStorage.setItem(CONFIG.STORAGE_KEYS.JAP_MALA, JSON.stringify(this.mala));
+  // --- 108 JAP MALA COUNTER + WEB AUDIO TEMPLE BELL ---
+  setMantra(mantra) {
+    this.mala.mantra = String(mantra || 'ॐ नमः शिवाय').trim();
+    this._saveMala();
     this.notify('mala');
   }
 
-  setMantra(mantra) {
-    const clean = String(mantra || '').trim();
-    if (!clean) return;
-    this.mala.mantra = clean;
+  toggleMalaSound() {
+    this.mala.soundEnabled = !this.mala.soundEnabled;
     this._saveMala();
+    this.notify('mala');
+    return this.mala.soundEnabled;
   }
 
   incrementBead() {
     const today = getLocalTodayISO();
     if (this.mala.lastDate !== today) {
-      // Check if yesterday was active to continue streak
-      const prev = this.mala.lastDate ? new Date(`${this.mala.lastDate}T12:00:00`) : null;
-      const now = new Date(`${today}T12:00:00`);
-      const diffDays = prev ? Math.round((now - prev) / 86400000) : 99;
-      this.mala.streak = diffDays === 1 ? (this.mala.streak || 0) + 1 : 1;
       this.mala.malasToday = 0;
       this.mala.lastDate = today;
     }
 
-    let completedMala = false;
     this.mala.beads += 1;
+    let completedMala = false;
 
     if (this.mala.beads >= 108) {
       this.mala.beads = 0;
       this.mala.malasToday += 1;
       this.mala.totalMalas += 1;
+      this.mala.history[today] = (this.mala.history[today] || 0) + 1;
+      if (this.mala.malasToday === 1) {
+        this.mala.streak = (this.mala.streak || 0) + 1;
+      }
       completedMala = true;
-      if (navigator.vibrate) navigator.vibrate([80, 50, 120]);
-    } else if (navigator.vibrate) {
-      navigator.vibrate(18);
+
+      if (this.mala.soundEnabled) {
+        playTempleBell();
+      }
+      if (navigator.vibrate) {
+        navigator.vibrate([80, 60, 120]);
+      }
+    } else {
+      if (this.mala.soundEnabled) {
+        playBeadClick();
+      }
+      if (navigator.vibrate) {
+        navigator.vibrate(12);
+      }
     }
 
     this._saveMala();
+    this.notify('mala');
     return { ...this.mala, completedMala };
   }
 
   resetCurrentBeads() {
     this.mala.beads = 0;
     this._saveMala();
+    this.notify('mala');
   }
 
-  // --- FULL PERSONAL BACKUP (EXPORT / IMPORT) ---
+  // --- JSON BACKUP EXPORT & IMPORT ---
   exportBundle() {
     return {
       app: 'Bharatiya Panchang Pro',
-      version: CONFIG.APP_VERSION,
       exportedAt: new Date().toISOString(),
-      bookmarks: safeReadJSON(CONFIG.STORAGE_KEYS.BOOKMARKS, []),
+      notes: this.notes,
       familyEvents: this.familyEvents,
-      personalNotes: this.notes,
       vratLog: [...this.vratLog],
-      japMala: this.mala
+      mala: this.mala,
+      bookmarks: JSON.parse(localStorage.getItem(CONFIG.STORAGE_KEYS.BOOKMARKS) || '[]')
     };
   }
 
-  importBundle(rawJsonString) {
-    const parsed = JSON.parse(rawJsonString);
-    if (!parsed || typeof parsed !== 'object') {
-      throw new Error('अमान्य बैकअप फाइल');
-    }
+  importBundle(jsonText) {
+    const data = typeof jsonText === 'string' ? JSON.parse(jsonText) : jsonText;
+    if (!data || typeof data !== 'object') throw new Error('अमान्य बैकअप फाइल');
 
-    if (Array.isArray(parsed.familyEvents)) {
-      this.familyEvents = parsed.familyEvents;
-      localStorage.setItem(CONFIG.STORAGE_KEYS.FAMILY_EVENTS, JSON.stringify(this.familyEvents));
+    if (data.notes && typeof data.notes === 'object') {
+      this.notes = data.notes;
+      localStorage.setItem(KEYS.NOTES, JSON.stringify(this.notes));
     }
-
-    if (parsed.personalNotes && typeof parsed.personalNotes === 'object') {
-      this.notes = parsed.personalNotes;
-      localStorage.setItem(CONFIG.STORAGE_KEYS.PERSONAL_NOTES, JSON.stringify(this.notes));
+    if (Array.isArray(data.familyEvents)) {
+      this.familyEvents = data.familyEvents;
+      localStorage.setItem(KEYS.FAMILY, JSON.stringify(this.familyEvents));
     }
-
-    if (Array.isArray(parsed.vratLog)) {
-      this.vratLog = new Set(parsed.vratLog);
-      localStorage.setItem(CONFIG.STORAGE_KEYS.VRAT_LOG, JSON.stringify([...this.vratLog]));
+    if (Array.isArray(data.vratLog)) {
+      this.vratLog = new Set(data.vratLog);
+      localStorage.setItem(KEYS.VRAT, JSON.stringify([...this.vratLog]));
     }
-
-    if (parsed.japMala && typeof parsed.japMala === 'object') {
-      this.mala = { ...DEFAULT_MALA, ...parsed.japMala };
-      localStorage.setItem(CONFIG.STORAGE_KEYS.JAP_MALA, JSON.stringify(this.mala));
+    if (data.mala && typeof data.mala === 'object') {
+      this.mala = {
+        ...this.mala,
+        ...data.mala,
+        history: data.mala.history && typeof data.mala.history === 'object' ? data.mala.history : {}
+      };
+      this._saveMala();
     }
-
-    if (Array.isArray(parsed.bookmarks)) {
-      localStorage.setItem(CONFIG.STORAGE_KEYS.BOOKMARKS, JSON.stringify(parsed.bookmarks));
+    if (Array.isArray(data.bookmarks)) {
+      localStorage.setItem(CONFIG.STORAGE_KEYS.BOOKMARKS, JSON.stringify(data.bookmarks));
     }
 
     this.notify('import');

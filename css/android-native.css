@@ -3,7 +3,6 @@
    Scoped strictly to mobile/Android viewports so Desktop stays untouched
    ========================================================================== */
 
-/* --- TOUCH RIPPLE & NATIVE SCROLL PHYSICS --- */
 .m3-ripple {
   position: relative;
   overflow: hidden;
@@ -42,7 +41,6 @@
   padding: 10px 12px;
 }
 
-/* Normal flow (non-sticky) so preview scrolls away cleanly when editing below */
 .poster-page-preview-card {
   position: relative;
   background: var(--bg-surface);
@@ -105,16 +103,16 @@
     -webkit-text-size-adjust: 100%;
   }
 
-  /* Hide bottom tab bar when inside dedicated full-page Poster Studio */
   body.is-poster-page .bottom-nav {
     display: none !important;
   }
 
-  /* Prevent Android Chrome auto-zoom on form fields */
   input[type="text"],
   input[type="search"],
   input[type="date"],
   input[type="number"],
+  input[type="url"],
+  input[type="time"],
   select,
   textarea,
   .select-input,
@@ -123,7 +121,6 @@
     font-size: 16px !important;
   }
 
-  /* --- ANDROID MATERIAL 3 TOP APP BAR --- */
   .topbar {
     min-height: 60px;
     padding: calc(8px + env(safe-area-inset-top)) 12px 8px;
@@ -176,7 +173,6 @@
     border-radius: 12px;
   }
 
-  /* --- ANDROID MAIN VIEWPORT --- */
   .main-content {
     padding: 12px 12px calc(82px + env(safe-area-inset-bottom));
   }
@@ -190,7 +186,6 @@
     border-radius: 18px;
   }
 
-  /* --- ANDROID HERO BANNER --- */
   .hero-card {
     padding: 18px 16px;
     border-radius: 22px;
@@ -277,7 +272,6 @@
     border-radius: 12px;
   }
 
-  /* --- ANDROID 3-DROPDOWN CALENDAR TOOLBAR --- */
   .calendar-toolbar {
     flex-direction: column;
     align-items: stretch;
@@ -334,7 +328,6 @@
     padding: 4px 8px;
   }
 
-  /* --- ANDROID 7-COLUMN CALENDAR GRID --- */
   .weekdays-row {
     gap: 4px;
     margin-bottom: 6px;
@@ -383,12 +376,12 @@
   .dot-festival,
   .dot-bookmark,
   .dot-family,
-  .dot-note {
+  .dot-note,
+  .dot-panchak {
     width: 5px;
     height: 5px;
   }
 
-  /* --- FESTIVAL CARDS ON ANDROID --- */
   .festival-item {
     padding: 12px;
     gap: 10px;
@@ -412,7 +405,6 @@
     font-size: 0.76rem;
   }
 
-  /* --- CHOGHADIYA GRID ON ANDROID --- */
   .choghadiya-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 8px;
@@ -423,7 +415,6 @@
     border-radius: 12px;
   }
 
-  /* --- MATERIAL 3 BOTTOM NAVIGATION BAR --- */
   .bottom-nav {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
@@ -467,7 +458,6 @@
     transform: scale(0.92);
   }
 
-  /* --- NATIVE ANDROID BOTTOM SHEETS --- */
   .detail-dialog {
     margin: auto 0 0 0;
     width: 100%;
@@ -500,7 +490,6 @@
     border-radius: 12px;
   }
 
-  /* --- CTRL+K COMMAND PALETTE ON ANDROID --- */
   .cmd-dialog {
     margin: auto 0 0 0;
     width: 100%;

@@ -3,11 +3,8 @@ import { store } from './store.js';
 import { canInstallPwa, triggerPwaInstall } from './app.js';
 import { escapeHtml, formatDigits, showToast, refreshIcons } from './utils.js';
 
-const DIALOG_IDS = ['dayModal', 'festivalModal', 'posterModal', 'cmdModal', 'androidDrawerModal'];
+const DIALOG_IDS = ['dayModal', 'festivalModal', 'kathaModal', 'posterModal', 'cmdModal', 'androidDrawerModal'];
 
-/**
- * 1. Android Hardware Back Button / Edge-Swipe Gesture Integration
- */
 function setupAndroidBackNavigation() {
   const pushedStack = [];
   let programmaticBacks = 0;
@@ -60,10 +57,6 @@ function setupAndroidBackNavigation() {
   });
 }
 
-/**
- * 2. Native Drag-to-Dismiss Gesture for Android Bottom Sheets
- * Only triggers when dragging the top handle/header so inner content & form inputs scroll freely.
- */
 function setupSheetDragToDismiss() {
   const attachDrag = (dialogId, sheetSelector) => {
     const dialog = document.getElementById(dialogId);
@@ -130,14 +123,12 @@ function setupSheetDragToDismiss() {
 
   attachDrag('dayModal', '.dialog-sheet');
   attachDrag('festivalModal', '.dialog-sheet');
+  attachDrag('kathaModal', '.dialog-sheet');
   attachDrag('posterModal', '.poster-sheet');
   attachDrag('cmdModal', '.cmd-sheet');
   attachDrag('androidDrawerModal', '.dialog-sheet');
 }
 
-/**
- * 3. Material Touch Ripple + Subtle Haptic Feedback on Android
- */
 function setupTouchFeedback() {
   document.addEventListener(
     'pointerdown',
@@ -166,9 +157,6 @@ function setupTouchFeedback() {
   );
 }
 
-/**
- * 4. Android Quick Control Bottom Sheet (Tapped from Top-Left App Icon on Mobile)
- */
 function setupAndroidQuickDrawer() {
   const trigger = document.getElementById('mobileDrawerBtn');
   const drawer = document.getElementById('androidDrawerModal');
