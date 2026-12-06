@@ -313,11 +313,14 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
 
   const astro = getDayAstronomy(activeRow.isoDate, store.location.lat, store.location.lng);
   const activeMonth = store.getMonth(activeRow.monthIndex);
-  const upcoming = store.festivals
-    .filter((f) => f.isoDate && f.isoDate >= activeRow.isoDate)
-    .slice(0, 6);
-  const nextFest = upcoming[0] || null;
-  const nextFestDays = nextFest ? daysBetweenISO(activeRow.isoDate, nextFest.isoDate) : null;
+
+  // Scoped strictly to the current/active Hindu month's festivals only
+  const monthFestivals = activeMonth ? activeMonth.rows.filter((r) => r.hasFestival) : [];
+  const nextFestInMonth =
+    monthFestivals.find((f) => f.isoDate && f.isoDate >= activeRow.isoDate) || null;
+  const nextFestDays = nextFestInMonth
+    ? daysBetweenISO(activeRow.isoDate, nextFestInMonth.isoDate)
+    : null;
 
   const prevRow = activeRow.id > 0 ? store.rows[activeRow.id - 1] : null;
   const nextRow = activeRow.id < store.rows.length - 1 ? store.rows[activeRow.id + 1] : null;
@@ -405,7 +408,7 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           <div style="display:flex; gap:6px; align-items:center;">
             <span id="todayKathaBtnSlot"></span>
             <button type="button" class="btn btn-sm btn-soft no-print" id="todayFestYearsBtn" style="padding:3px 10px; font-size:0.75rem;">
-              सभी संवत तिथियाँ →
+              ${escapeHtml(activeRow.monthHi)} माह के पर्व →
             </button>
           </div>
         </div>
@@ -458,8 +461,8 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
     </section>
   `;
 
-  const upcomingHtml = upcoming.length
-    ? upcoming
+  const monthFestListHtml = monthFestivals.length
+    ? monthFestivals
         .map((f) => {
           const dt = parseLocalISO(f.isoDate);
           const dayNum = dt ? formatDigits(dt.getDate(), d) : '';
@@ -479,7 +482,7 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
           `;
         })
         .join('')
-    : `<div class="empty-state"><p>आगामी पर्व डेटा रेंज में नहीं मिले।</p></div>`;
+    : `<div class="empty-state"><p>इस माह में कोई विशेष पर्व दर्ज नहीं है।</p></div>`;
 
   const bookmarksSection = bookmarkedRows.length
     ? `
@@ -626,11 +629,11 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
       <!-- Quick Stats Grid -->
       <section class="grid-3">
         <div class="stat-card">
-          <span class="stat-label">${isCustomDay ? 'इस तिथि से अगला पर्व' : 'अगला प्रमुख पर्व'}</span>
-          <span class="stat-value" style="font-size:1.1rem;">${nextFest ? escapeHtml(nextFest.noteItems[0]) : '—'}</span>
+          <span class="stat-label">${escapeHtml(activeMonth ? activeMonth.nameHi : 'इस माह')} का अगला पर्व</span>
+          <span class="stat-value" style="font-size:1.1rem;">${nextFestInMonth ? escapeHtml(nextFestInMonth.noteItems[0]) : 'माह के सभी पर्व पूर्ण'}</span>
           <span class="stat-sub">${
-            nextFest
-              ? `${escapeHtml(formatGregorianShort(nextFest.isoDate, d))}${
+            nextFestInMonth
+              ? `${escapeHtml(formatGregorianShort(nextFestInMonth.isoDate, d))}${
                   nextFestDays === 0
                     ? ' (इसी दिन)'
                     : nextFestDays === 1
@@ -639,7 +642,7 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
                     ? ` (${formatDigits(nextFestDays, d)} दिन बाद)`
                     : ''
                 }`
-              : 'कोई आगामी पर्व नहीं'
+              : 'इस माह में आगे कोई पर्व शेष नहीं'
           }</span>
         </div>
 
@@ -656,16 +659,16 @@ export function renderToday(container, { openDayModal, openFestivalModal, naviga
         </div>
       </section>
 
-      <!-- Upcoming Festivals -->
+      <!-- Current Month Festivals List Only -->
       <section class="card">
         <div class="section-header">
-          <h2 class="section-title"><i data-lucide="sparkles"></i> ${isCustomDay ? 'इस तिथि के बाद के पर्व' : 'आगामी पर्व एवं व्रत'}</h2>
+          <h2 class="section-title"><i data-lucide="sparkles"></i> ${escapeHtml(activeMonth ? activeMonth.nameHi : 'वर्तमान')} माह के पर्व एवं व्रत</h2>
           <button type="button" class="btn btn-sm btn-soft no-print" id="viewAllFestivalsBtn">
             सभी देखें <i data-lucide="arrow-right"></i>
           </button>
         </div>
         <div class="festival-list" id="upcomingFestList">
-          ${upcomingHtml}
+          ${monthFestListHtml}
         </div>
       </section>
 

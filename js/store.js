@@ -365,10 +365,14 @@ class PanchangStore {
     return match || null;
   }
 
-  getUpcomingFestivals(limit = 6) {
-    return this.festivals
-      .filter((f) => f.isoDate && f.isoDate >= this.todayISO)
-      .slice(0, limit);
+  /**
+   * Returns festivals strictly within the current Hindu month
+   */
+  getUpcomingFestivals(limit = 10) {
+    const todayRow = this.getTodayRow();
+    const currentMonth = todayRow ? this.getMonth(todayRow.monthIndex) : null;
+    if (!currentMonth) return [];
+    return currentMonth.rows.filter((r) => r.hasFestival).slice(0, limit);
   }
 }
 

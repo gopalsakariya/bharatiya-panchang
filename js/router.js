@@ -158,49 +158,8 @@ function getEkadashiParanaInfo(row, astro, useDev) {
 }
 
 /**
- * Find all occurrences of a festival across all Tithis and Vikram Samvat years
- */
-function findAllOccurrencesForFestival(row) {
-  if (!row) return [];
-  const baseMonth = String(row.monthHi || '').replace(/^अधिक\s*/u, '').trim();
-  const targetTithis = String(row.tithi || '')
-    .split(',')
-    .map((t) => t.trim())
-    .filter(Boolean);
-
-  const keywords = (row.noteItems || [])
-    .map((item) =>
-      item
-        .replace(/\(.*?\)/g, '')
-        .replace(/\b\d{3,4}\b/g, '')
-        .split(/[–—:-]/)[0]
-        .trim()
-        .toLowerCase()
-    )
-    .filter((k) => k.length >= 3);
-
-  const matches = store.rows.filter((r) => {
-    if (r.id === row.id) return true;
-
-    if (r.hasFestival && keywords.length > 0) {
-      const hay = r.combinedNotes.toLowerCase();
-      if (keywords.some((kw) => hay.includes(kw))) return true;
-    }
-
-    const rBaseMonth = String(r.monthHi || '').replace(/^अधिक\s*/u, '').trim();
-    const rTithis = String(r.tithi || '')
-      .split(',')
-      .map((t) => t.trim())
-      .filter(Boolean);
-
-    return rBaseMonth === baseMonth && rTithis.some((t) => targetTithis.includes(t));
-  });
-
-  return matches.sort((a, b) => a.isoDate.localeCompare(b.isoDate));
-}
-
-/**
  * Dedicated Festival Information Popup
+ * Shows full festival details + ONLY that month's festival list (no filters, no multi-year dump)
  */
 export function openFestivalModal(row) {
   if (!row) return;
@@ -258,17 +217,21 @@ export function openFestivalModal(row) {
        </div>`
     : '';
 
-  const occurrences = findAllOccurrencesForFestival(row);
-  const occurrencesHtml = occurrences.length
-    ? occurrences
+  // Only show festivals of this single Hindu month (no filters, no past/future years)
+  const monthObj = store.getMonth(row.monthIndex);
+  const monthFestivals = monthObj ? monthObj.rows.filter((r) => r.hasFestival) : [];
+
+  const monthListHtml = monthFestivals.length
+    ? monthFestivals
         .map((occ) => {
           const isCurrent = occ.id === row.id;
           const occDiff = daysBetweenISO(store.todayISO, occ.isoDate);
           let occBadge = '';
           if (isCurrent) occBadge = '<span class="badge badge-accent">चयनित</span>';
-          else if (occ.isPast) occBadge = '<span class="badge badge-past">बीत चुका</span>';
+          else if (occ.isPast) occBadge = '<span class="badge badge-past">बीत चुका ✓</span>';
           else if (occDiff === 0) occBadge = '<span class="badge badge-accent">आज</span>';
-          else if (occDiff > 0) occBadge = `<span class="badge">${formatDigits(occDiff, d)} दिन</span>`;
+          else if (occDiff === 1) occBadge = '<span class="badge badge-festival">कल</span>';
+          else if (occDiff > 1) occBadge = `<span class="badge">${formatDigits(occDiff, d)} दिन</span>`;
 
           return `
             <button
@@ -279,10 +242,10 @@ export function openFestivalModal(row) {
             >
               <div class="festival-info">
                 <div class="festival-title" style="font-size:0.92rem;">
-                  संवत ${escapeHtml(formatDigits(occ.vikramYear, d))} • कलियुग ${escapeHtml(formatDigits(occ.kaliYuga, d))} — ${escapeHtml(occ.monthHi)} तिथि ${escapeHtml(formatDigits(occ.tithi, d))}
+                  ${escapeHtml(occ.combinedNotes)}
                 </div>
                 <div class="festival-meta">
-                  ${escapeHtml(formatGregorianFullHi(occ.isoDate, occ.weekday, d))}${occ.hasFestival ? ` • ${escapeHtml(occ.combinedNotes)}` : ''}
+                  तिथि ${escapeHtml(formatDigits(occ.tithi, d))} • ${escapeHtml(formatGregorianFullHi(occ.isoDate, occ.weekday, d))}
                 </div>
               </div>
               <div>${occBadge}</div>
@@ -290,7 +253,7 @@ export function openFestivalModal(row) {
           `;
         })
         .join('')
-    : `<div class="detail-kv" style="text-align:center; color:var(--text-secondary);">अन्य वर्षों का डेटा उपलब्ध नहीं है</div>`;
+    : `<div class="detail-kv" style="text-align:center; color:var(--text-secondary);">इस माह में अन्य कोई पर्व दर्ज नहीं है।</div>`;
 
   bodyEl.innerHTML = `
     ${allEventsListHtml}
@@ -325,10 +288,10 @@ export function openFestivalModal(row) {
 
     <div class="stack-sm" style="gap:8px; margin-top:4px;">
       <div style="display:flex; align-items:center; justify-content:space-between;">
-        <span style="font-size:0.84rem; font-weight:700; color:var(--accent);">सभी तिथियाँ एवं संवत वर्ष (${formatDigits(occurrences.length, d)})</span>
+        <span style="font-size:0.84rem; font-weight:700; color:var(--accent);">${escapeHtml(row.monthHi)} माह के पर्व एवं विशेष (${formatDigits(monthFestivals.length, d)})</span>
       </div>
-      <div class="festival-list" style="max-height:210px; overflow-y:auto;">
-        ${occurrencesHtml}
+      <div class="festival-list" style="max-height:220px; overflow-y:auto;">
+        ${monthListHtml}
       </div>
     </div>
   `;
@@ -365,6 +328,7 @@ export function openFestivalModal(row) {
     }
   });
 
+  // Clicking any festival in this month switches the popup to that festival
   bodyEl.querySelectorAll('[data-occ-row-id]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const targetOcc = store.rows[Number(btn.dataset.occRowId)];
@@ -464,7 +428,7 @@ export function openDayModal(row) {
            <div style="display:flex; gap:6px; align-items:center;">
              <span id="dayModalKathaSlot"></span>
              <button type="button" class="btn btn-sm btn-soft" id="modalOpenFestPopupBtn" style="padding:3px 10px; font-size:0.75rem;">
-               सभी संवत तिथियाँ →
+               ${escapeHtml(row.monthHi)} माह के पर्व →
              </button>
            </div>
          </div>
