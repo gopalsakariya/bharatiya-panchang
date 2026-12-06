@@ -12,10 +12,34 @@ import {
 } from '../utils.js';
 
 let filterState = {
+  initialized: false,
   query: '',
-  mode: 'upcoming', // upcoming | all | month | bookmarks | vrat | ekadashi | purnima | amavasya
-  monthIndex: 'all'
+  mode: 'all', // all | upcoming | bookmarks | vrat | ekadashi | purnima | amavasya
+  yearFrom: 'all',
+  yearTo: 'all',
+  monthHi: 'all'
 };
+
+function syncDefaultCurrentMonth() {
+  if (filterState.initialized) return;
+  const todayRow = store.getTodayRow();
+  if (!todayRow) return;
+
+  filterState.yearFrom = todayRow.vikramYear || 'all';
+  filterState.yearTo = todayRow.vikramYear || 'all';
+  filterState.monthHi = todayRow.monthHi || 'all';
+  filterState.mode = 'all';
+  filterState.initialized = true;
+}
+
+function applyCurrentMonthPreset() {
+  const todayRow = store.getTodayRow();
+  filterState.yearFrom = todayRow?.vikramYear || 'all';
+  filterState.yearTo = todayRow?.vikramYear || 'all';
+  filterState.monthHi = todayRow?.monthHi || 'all';
+  filterState.mode = 'all';
+  filterState.initialized = true;
+}
 
 function downloadBulkICS(rows, label = 'festivals') {
   if (!rows || rows.length === 0) {
@@ -68,31 +92,102 @@ function downloadBulkICS(rows, label = 'festivals') {
 }
 
 export function renderFestivals(container, { openDayModal, openFestivalModal }) {
-  const d = store.useDevanagariDigits;
+  syncDefaultCurrentMonth();
 
-  const monthOptions = store.months
-    .map(
-      (m, i) =>
-        `<option value="${i}" ${String(filterState.monthIndex) === String(i) ? 'selected' : ''}>${escapeHtml(m.nameHi)} ${escapeHtml(formatDigits(m.year, d))}</option>`
+  const d = store.useDevanagariDigits;
+  const todayRow = store.getTodayRow();
+  const currentSamvat = todayRow?.vikramYear || '';
+  const currentMonthHi = todayRow?.monthHi || '';
+
+  const uniqueYears = [...new Set(store.months.map((m) => m.year).filter(Boolean))];
+
+  const buildYearOptions = (selectedVal) =>
+    [
+      `<option value="all" ${selectedVal === 'all' ? 'selected' : ''}>सभी संवत वर्ष</option>`,
+      ...uniqueYears.map(
+        (yr) =>
+          `<option value="${escapeHtml(yr)}" ${String(selectedVal) === String(yr) ? 'selected' : ''}>संवत ${escapeHtml(formatDigits(yr, d))}</option>`
+      )
+    ].join('');
+
+  // Build Month options: exact months for single selected Samvat year, or unique Hindu months across range
+  const isSingleYear =
+    filterState.yearFrom !== 'all' &&
+    filterState.yearTo !== 'all' &&
+    String(filterState.yearFrom) === String(filterState.yearTo);
+
+  let monthList = [];
+  if (isSingleYear) {
+    const yearMonths = store.months.filter((m) => String(m.year) === String(filterState.yearFrom));
+    monthList = yearMonths.map((m) => ({
+      value: m.nameHi,
+      label: `${m.monthIndexNum ? `(${formatDigits(m.monthIndexNum, d)}) ` : ''}${m.nameHi}`
+    }));
+  } else {
+    const seen = new Set();
+    store.months.forEach((m) => {
+      if (m.nameHi && !seen.has(m.nameHi)) {
+        seen.add(m.nameHi);
+        monthList.push({ value: m.nameHi, label: m.nameHi });
+      }
+    });
+  }
+
+  // Ensure active monthHi stays valid if switching to a year without an Adhik month
+  if (filterState.monthHi !== 'all' && !monthList.some((m) => m.value === filterState.monthHi)) {
+    filterState.monthHi = 'all';
+  }
+
+  const monthOptions = [
+    `<option value="all" ${filterState.monthHi === 'all' ? 'selected' : ''}>सभी माह (पूरा वर्ष)</option>`,
+    ...monthList.map(
+      (m) =>
+        `<option value="${escapeHtml(m.value)}" ${filterState.monthHi === m.value ? 'selected' : ''}>${escapeHtml(m.label)}</option>`
     )
-    .join('');
+  ].join('');
+
+  const isCurrentMonthActive =
+    filterState.yearFrom === currentSamvat &&
+    filterState.yearTo === currentSamvat &&
+    filterState.monthHi === currentMonthHi &&
+    filterState.mode === 'all';
+
+  const isCurrentYearActive =
+    filterState.yearFrom === currentSamvat &&
+    filterState.yearTo === currentSamvat &&
+    filterState.monthHi === 'all' &&
+    filterState.mode === 'all';
+
+  const isAllYearsUpcomingActive =
+    filterState.yearFrom === 'all' &&
+    filterState.yearTo === 'all' &&
+    filterState.monthHi === 'all' &&
+    filterState.mode === 'upcoming';
+
+  const isAllYearsAllActive =
+    filterState.yearFrom === 'all' &&
+    filterState.yearTo === 'all' &&
+    filterState.monthHi === 'all' &&
+    filterState.mode === 'all';
 
   const chips = [
-    { id: 'upcoming', label: 'आगामी पर्व' },
-    { id: 'all', label: 'सभी पर्व' },
-    { id: 'month', label: 'वर्तमान माह' },
-    { id: 'bookmarks', label: 'बुकमार्क' },
-    { id: 'vrat', label: 'व्रत पूर्ण ✓' },
-    { id: 'ekadashi', label: 'एकादशी' },
-    { id: 'purnima', label: 'पूर्णिमा' },
-    { id: 'amavasya', label: 'अमावस्या' }
+    { id: 'preset-current-month', label: 'वर्तमान माह', active: isCurrentMonthActive },
+    { id: 'preset-current-year', label: 'वर्तमान संवत', active: isCurrentYearActive },
+    { id: 'preset-upcoming-all', label: 'आगामी (सभी वर्ष)', active: isAllYearsUpcomingActive },
+    { id: 'preset-all-years', label: 'सभी वर्ष', active: isAllYearsAllActive },
+    { id: 'ekadashi', label: 'एकादशी', active: filterState.mode === 'ekadashi' },
+    { id: 'purnima', label: 'पूर्णिमा', active: filterState.mode === 'purnima' },
+    { id: 'amavasya', label: 'अमावस्या', active: filterState.mode === 'amavasya' },
+    { id: 'bookmarks', label: 'बुकमार्क', active: filterState.mode === 'bookmarks' },
+    { id: 'vrat', label: 'व्रत पूर्ण ✓', active: filterState.mode === 'vrat' }
   ];
 
   container.innerHTML = `
     <div class="stack-md">
       <section class="card stack-sm">
-        <div class="grid-2">
-          <div class="search-bar">
+        <!-- Search + Quick Reset to Current Month -->
+        <div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+          <div class="search-bar" style="flex:1; min-width:210px;">
             <i data-lucide="search"></i>
             <input
               type="search"
@@ -103,17 +198,41 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
               autocomplete="off"
             >
           </div>
-          <select id="festivalMonthFilter" class="select-input" aria-label="माह के अनुसार फ़िल्टर">
-            <option value="all" ${filterState.monthIndex === 'all' ? 'selected' : ''}>सभी माह</option>
-            ${monthOptions}
-          </select>
+          <button type="button" class="btn btn-sm btn-soft" id="festivalResetCurrentBtn" title="वर्तमान माह व संवत पर लौटें">
+            <i data-lucide="rotate-ccw"></i> वर्तमान माह
+          </button>
         </div>
 
+        <!-- Vikram Samvat Year Range (From -> To) + Hindu Month Selector -->
+        <div class="grid-3" style="gap:8px; align-items:end;">
+          <div class="dropdown-field">
+            <label class="dropdown-label" for="festivalYearFromFilter">प्रारंभ संवत (वर्ष से)</label>
+            <select id="festivalYearFromFilter" class="select-input" aria-label="प्रारंभ विक्रम संवत वर्ष">
+              ${buildYearOptions(filterState.yearFrom)}
+            </select>
+          </div>
+
+          <div class="dropdown-field">
+            <label class="dropdown-label" for="festivalYearToFilter">अंतिम संवत (वर्ष तक)</label>
+            <select id="festivalYearToFilter" class="select-input" aria-label="अंतिम विक्रम संवत वर्ष">
+              ${buildYearOptions(filterState.yearTo)}
+            </select>
+          </div>
+
+          <div class="dropdown-field">
+            <label class="dropdown-label" for="festivalMonthFilter">हिन्दू माह</label>
+            <select id="festivalMonthFilter" class="select-input" aria-label="हिन्दू माह चुनें">
+              ${monthOptions}
+            </select>
+          </div>
+        </div>
+
+        <!-- Quick Scope & Category Chips -->
         <div class="chip-row" id="festivalChips">
           ${chips
             .map(
               (c) =>
-                `<button type="button" class="chip ${filterState.mode === c.id ? 'active' : ''}" data-mode="${c.id}">${c.label}</button>`
+                `<button type="button" class="chip ${c.active ? 'active' : ''}" data-mode="${c.id}">${c.label}</button>`
             )
             .join('')}
         </div>
@@ -121,7 +240,10 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
 
       <section class="card">
         <div class="section-header">
-          <h2 class="section-title"><i data-lucide="sparkles"></i> परिणाम</h2>
+          <div>
+            <h2 class="section-title"><i data-lucide="sparkles"></i> परिणाम</h2>
+            <p style="font-size:0.78rem; color:var(--text-secondary); margin-top:2px;" id="festivalScopeSummary"></p>
+          </div>
           <div style="display:flex; align-items:center; gap:8px;">
             <span class="badge badge-festival" id="festivalCountBadge">0</span>
             <button type="button" class="btn btn-sm btn-soft no-print" id="bulkExportIcsBtn" title="इन सभी पर्वों को कैलेंडर फाइल में सेव करें">
@@ -136,14 +258,27 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
 
   const listEl = container.querySelector('#festivalResultsList');
   const countEl = container.querySelector('#festivalCountBadge');
+  const summaryEl = container.querySelector('#festivalScopeSummary');
   const searchInput = container.querySelector('#festivalSearchInput');
+  const yearFromSelect = container.querySelector('#festivalYearFromFilter');
+  const yearToSelect = container.querySelector('#festivalYearToFilter');
   const monthSelect = container.querySelector('#festivalMonthFilter');
   let lastFilteredItems = [];
 
+  function getScopeSummaryText() {
+    const yrPart =
+      filterState.yearFrom === 'all' && filterState.yearTo === 'all'
+        ? 'सभी विक्रम संवत वर्ष'
+        : filterState.yearFrom === filterState.yearTo
+        ? `विक्रम संवत ${formatDigits(filterState.yearFrom, d)}`
+        : `विक्रम संवत ${formatDigits(filterState.yearFrom === 'all' ? uniqueYears[0] || '' : filterState.yearFrom, d)} – ${formatDigits(filterState.yearTo === 'all' ? uniqueYears[uniqueYears.length - 1] || '' : filterState.yearTo, d)}`;
+
+    const monPart = filterState.monthHi === 'all' ? 'सभी माह' : `${filterState.monthHi} माह`;
+    return `${yrPart} • ${monPart}`;
+  }
+
   function updateResults() {
     const q = filterState.query.trim();
-    const todayRow = store.getTodayRow();
-    const currentMonthIdx = todayRow ? todayRow.monthIndex : 0;
 
     let items;
     if (filterState.mode === 'bookmarks') {
@@ -154,10 +289,28 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       items = [...store.festivals];
     }
 
+    // 1. Vikram Samvat Year Range Filter
+    const yFromNum = filterState.yearFrom !== 'all' ? Number(filterState.yearFrom) : null;
+    const yToNum = filterState.yearTo !== 'all' ? Number(filterState.yearTo) : null;
+
+    if (yFromNum !== null || yToNum !== null) {
+      items = items.filter((r) => {
+        const y = Number(r.vikramYear);
+        if (Number.isNaN(y)) return false;
+        if (yFromNum !== null && y < yFromNum) return false;
+        if (yToNum !== null && y > yToNum) return false;
+        return true;
+      });
+    }
+
+    // 2. Hindu Month Filter
+    if (filterState.monthHi !== 'all') {
+      items = items.filter((r) => r.monthHi === filterState.monthHi);
+    }
+
+    // 3. Mode / Tithi Category Filter
     if (filterState.mode === 'upcoming') {
       items = items.filter((r) => r.isoDate && r.isoDate >= store.todayISO);
-    } else if (filterState.mode === 'month') {
-      items = items.filter((r) => r.monthIndex === currentMonthIdx);
     } else if (filterState.mode === 'ekadashi') {
       items = items.filter((r) => /एकादशी|ekadashi/i.test(r.combinedNotes) || r.tithi === '11');
     } else if (filterState.mode === 'purnima') {
@@ -166,23 +319,20 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       items = items.filter((r) => /अमावस्या|amavasya/i.test(r.combinedNotes) || r.tithi === '30');
     }
 
-    if (filterState.monthIndex !== 'all') {
-      const mIdx = Number(filterState.monthIndex);
-      items = items.filter((r) => r.monthIndex === mIdx);
-    }
-
+    // 4. Hinglish / Hindi Search Query Filter
     if (q) {
       items = items.filter((r) => matchesFuzzyQuery(r, q));
     }
 
     lastFilteredItems = items;
     countEl.textContent = formatDigits(items.length, d);
+    if (summaryEl) summaryEl.textContent = getScopeSummaryText();
 
     if (items.length === 0) {
       listEl.innerHTML = `
         <div class="empty-state">
           <i data-lucide="search-x"></i>
-          <p>इस फ़िल्टर के लिए कोई पर्व नहीं मिला।</p>
+          <p>चुने गए संवत वर्ष और माह के लिए कोई पर्व नहीं मिला।</p>
         </div>
       `;
       refreshIcons(listEl);
@@ -193,7 +343,9 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
       .map((r) => {
         const dt = parseLocalISO(r.isoDate);
         const dayNum = dt ? formatDigits(dt.getDate(), d) : '';
-        const monShort = dt ? dt.toLocaleString('en-IN', { month: 'short' }) : '';
+        const monShort = dt
+          ? `${dt.toLocaleString('en-IN', { month: 'short' })} ${formatDigits(dt.getFullYear(), d)}`
+          : '';
         const wk = getWeekdayMeta(r.weekday);
         const diff = daysBetweenISO(store.todayISO, r.isoDate);
         const vratMarked = personal.isVratDone(r.isoDate);
@@ -238,25 +390,78 @@ export function renderFestivals(container, { openDayModal, openFestivalModal }) 
     });
   }
 
+  const rerenderView = () => {
+    renderFestivals(container, { openDayModal, openFestivalModal });
+    refreshIcons(container);
+  };
+
   searchInput.addEventListener('input', (e) => {
     filterState.query = e.target.value;
     updateResults();
   });
 
+  // From Samvat Year change -> keeps To Year >= From Year automatically
+  yearFromSelect.addEventListener('change', (e) => {
+    const val = e.target.value;
+    filterState.yearFrom = val;
+    if (val === 'all') {
+      filterState.yearTo = 'all';
+    } else if (filterState.yearTo === 'all' || Number(filterState.yearTo) < Number(val)) {
+      filterState.yearTo = val;
+    }
+    rerenderView();
+  });
+
+  // To Samvat Year change -> keeps From Year <= To Year automatically
+  yearToSelect.addEventListener('change', (e) => {
+    const val = e.target.value;
+    filterState.yearTo = val;
+    if (val === 'all') {
+      filterState.yearFrom = 'all';
+    } else if (filterState.yearFrom === 'all' || Number(filterState.yearFrom) > Number(val)) {
+      filterState.yearFrom = val;
+    }
+    rerenderView();
+  });
+
   monthSelect.addEventListener('change', (e) => {
-    filterState.monthIndex = e.target.value;
-    updateResults();
+    filterState.monthHi = e.target.value;
+    rerenderView();
+  });
+
+  container.querySelector('#festivalResetCurrentBtn')?.addEventListener('click', () => {
+    applyCurrentMonthPreset();
+    rerenderView();
   });
 
   container.querySelector('#bulkExportIcsBtn')?.addEventListener('click', () => {
-    downloadBulkICS(lastFilteredItems, filterState.mode);
+    downloadBulkICS(lastFilteredItems, `${filterState.yearFrom}-${filterState.monthHi}`);
   });
 
   container.querySelectorAll('#festivalChips .chip').forEach((chip) => {
     chip.addEventListener('click', () => {
-      filterState.mode = chip.dataset.mode;
-      container.querySelectorAll('#festivalChips .chip').forEach((c) => c.classList.toggle('active', c === chip));
-      updateResults();
+      const m = chip.dataset.mode;
+      if (m === 'preset-current-month') {
+        applyCurrentMonthPreset();
+      } else if (m === 'preset-current-year') {
+        filterState.yearFrom = currentSamvat || 'all';
+        filterState.yearTo = currentSamvat || 'all';
+        filterState.monthHi = 'all';
+        filterState.mode = 'all';
+      } else if (m === 'preset-upcoming-all') {
+        filterState.yearFrom = 'all';
+        filterState.yearTo = 'all';
+        filterState.monthHi = 'all';
+        filterState.mode = 'upcoming';
+      } else if (m === 'preset-all-years') {
+        filterState.yearFrom = 'all';
+        filterState.yearTo = 'all';
+        filterState.monthHi = 'all';
+        filterState.mode = 'all';
+      } else {
+        filterState.mode = m;
+      }
+      rerenderView();
     });
   });
 
